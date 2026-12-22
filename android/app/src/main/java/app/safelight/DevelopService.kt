@@ -34,8 +34,9 @@ class DevelopService : Service() {
             else -> 0
         }
         try {
-            ServiceCompat.startForeground(this, ID, notification("Getting ready", 0), type)
-        } catch (e: IllegalStateException) {
+            // Called directly: ServiceCompat drops the media processing type, which it does not know.
+            if (Build.VERSION.SDK_INT >= 29) startForeground(ID, notification("Getting ready", 0), type) else startForeground(ID, notification("Getting ready", 0))
+        } catch (e: RuntimeException) {
             // The system refused, for example because the app has just left the screen. The work goes on without it.
             Log.w("Safelight", "no foreground service", e)
             stopSelf()

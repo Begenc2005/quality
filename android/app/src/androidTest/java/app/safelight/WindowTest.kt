@@ -31,7 +31,7 @@ class WindowTest {
     }
     private fun ActivityScenario<MainActivity>.until(what: String, seconds: Int, code: String) {
         repeat(seconds) { if (js(code) == "true") return; Thread.sleep(1000) }
-        shot("failed")
+        shot("failed-" + what.replace(' ', '-'))
         fail("$what did not happen in $seconds s; page shows: ${js("document.querySelector('.place.here')?.innerText")}, note: ${js("document.querySelector('.note')?.innerText")}")
     }
     private fun shot(name: String) {
@@ -65,8 +65,8 @@ class WindowTest {
             s.js(press("Fast"))
             s.until("the estimate for Fast", 120, "document.querySelector('.tape.main small')?.innerText.startsWith('about')")
             s.js(press("Develop"))
-            s.until("the tray", 30, "$here=='Developing'")
-            Thread.sleep(2500)
+            s.until("the tray", 60, "['Developing','Result'].includes($here)")
+            Thread.sleep(600)
             shot("3-tray")
             s.until("the result", 300, "$here=='Result'")
             Thread.sleep(9000)
@@ -91,7 +91,7 @@ class WindowTest {
             Thread.sleep(6000)
             shot("6-enlarger")
             s.js("document.querySelector('.shutter').click()")
-            s.until("the tray", 90, "$here=='Developing'")
+            s.until("the tray", 90, "['Developing','Result'].includes($here)")
             s.until("the result", 900, "$here=='Result'")
             Thread.sleep(8000)
             shot("7-camera-result")

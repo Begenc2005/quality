@@ -16,6 +16,7 @@ for class in PipelineTest WindowTest; do
 done
 adb pull /sdcard/Android/data/app.safelight/files/screens "$out/" || true
 adb logcat -d -s Safelight:V AndroidRuntime:E DEBUG:V chromium:E > "$out/log-tests.txt" || true
+adb logcat -d | grep -i -E "camera|CXCP|ImageCapture|Safelight" | tail -4000 > "$out/log-camera.txt" || true
 adb uninstall app.safelight.test; adb uninstall app.safelight; adb logcat -c
 
 echo "== release app"

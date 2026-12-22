@@ -75,9 +75,13 @@ class CameraBox(private val activity: ComponentActivity, private val behind: Fra
         val c = capture ?: return done(Trouble("camera_failed"))
         c.flashMode = if (flash) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
         activity.display?.let { c.targetRotation = it.rotation }
+        // Some cameras never answer when something goes wrong. Do not leave the user waiting.
+        var answered = false
+        val once = { t: Trouble? -> if (!answered) { answered = true; done(t) } }
+        behind.postDelayed({ once(Trouble("camera_failed")) }, 25_000)
         c.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(), ContextCompat.getMainExecutor(activity), object : ImageCapture.OnImageSavedCallback {
-            override fun onImageSaved(results: ImageCapture.OutputFileResults) = done(null)
-            override fun onError(e: ImageCaptureException) = done(Trouble(if (isDiskFull(e)) "disk_full" else "camera_failed", e))
+            override fun onImageSaved(results: ImageCapture.OutputFileResults) = once(null)
+            override fun onError(e: ImageCaptureException) = once(Trouble(if (isDiskFull(e)) "disk_full" else "camera_failed", e))
         })
     }
 

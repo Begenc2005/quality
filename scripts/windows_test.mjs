@@ -3,7 +3,8 @@
 // Needs a Vulkan driver. On cloud machines this is Mesa's software driver.
 import { createRequire } from "node:module";
 import { spawn, execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { cp } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const { chromium } = createRequire(fileURLToPath(new URL("../ui/package.json", import.meta.url)))("playwright-core");
@@ -13,7 +14,7 @@ mkdirSync(out, { recursive: true });
 // Spaces and letters of several alphabets in the path, as on a real PC.
 const home = path.join(process.env.RUNNER_TEMP ?? process.env.TEMP, "Ağaç фото folder");
 rmSync(home, { recursive: true, force: true });
-cpSync(packageFolder, home, { recursive: true });
+await cp(packageFolder, home, { recursive: true });   // cpSync spoils letters outside ASCII on Windows
 const data = path.join(process.env.LOCALAPPDATA, "Safelight");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const powershell = (code) => execFileSync("powershell", ["-NoProfile", "-Command", code], { encoding: "utf8" });
@@ -134,7 +135,7 @@ await test("JPG and WebP export", async () => {
     let file;
     for (let i = 0; i < 60 && !file; i++) { await wait(500); file = existsSync(folder) && readdirSync(folder).find((f) => f.endsWith("." + format.toLowerCase())); }
     if (!file) throw new Error(`no ${format} file`);
-    cpSync(path.join(folder, file), path.join(out, `export.${format.toLowerCase()}`));
+    copyFileSync(path.join(folder, file), path.join(out, `export.${format.toLowerCase()}`));
     await wait(1500);
   }
 });
@@ -146,7 +147,7 @@ await test("Save writes the PNG through the Windows dialog", async () => {
   await note("Saved to");
   const saved = path.join(process.env.USERPROFILE, "Pictures", "disc (Safelight).png");
   if (!existsSync(saved)) throw new Error("the file is not in Pictures");
-  cpSync(saved, path.join(out, "saved.png"));
+  copyFileSync(saved, path.join(out, "saved.png"));
 });
 await test("a photo copied in Explorer can be pasted", async () => {
   await bench();
@@ -199,5 +200,5 @@ await test("history survives a restart", async () => {
   await stop();
 });
 writeFileSync(path.join(out, "results.json"), JSON.stringify(results, null, 2));
-if (existsSync(path.join(data, "log.txt"))) cpSync(path.join(data, "log.txt"), path.join(out, "app-log.txt"));
+if (existsSync(path.join(data, "log.txt"))) copyFileSync(path.join(data, "log.txt"), path.join(out, "app-log.txt"));
 process.exit(failed ? 1 : 0);

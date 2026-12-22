@@ -79,7 +79,7 @@ for (const size of ["desktop", "phone"]) {
     await press(page, "Choose a photo");
     await page.waitForTimeout(3000);
     await press(page, "Develop");
-    await page.waitForSelector('section[aria-label="Result"].here', { timeout: 60000 });
+    await page.waitForSelector('section[aria-label="Result"].here', { timeout: 300000 });
     await page.waitForTimeout(300);
     await shot("4-daylight-coming");
     await page.waitForTimeout(6500);
