@@ -167,6 +167,18 @@ static void testPixels() {
 }
 
 // PNG test: reads the file back with nothing but zlib to prove that the file is valid.
+static void testColourDrift() {
+    // An "AI" that brightens everything by 14 and leaves a sharp line: the line stays, the shift goes.
+    const int w = 120, h = 90;
+    std::vector<uint8_t> source(static_cast<size_t>(w) * h * 4, 100), input(static_cast<size_t>(w) * h * 3, 100), ai(static_cast<size_t>(w) * h * 48, 114);
+    for (int y = 0; y < h * 4; ++y) for (int c = 0; c < 3; ++c) ai[(static_cast<size_t>(y) * w * 4 + 240) * 3 + c] = 255;
+    ComposeSetup setup{ai.data(), input.data(), w, h, w, h, w * 4, h * 4, false, false};
+    std::vector<uint8_t> out(ai.size());
+    Composer(setup).compose(0, h * 4, nullptr, 0, 0, out.data());
+    CHECK(std::abs(out[(100 * w * 4 + 20) * 3] - 100) <= 1);
+    CHECK(out[(100 * w * 4 + 240) * 3] > 220);
+}
+
 static void testBlend() {
     // Tiles cut from one picture and joined again give that picture.
     const int w = 70, h = 53;
@@ -239,6 +251,7 @@ int main(int argc, char** argv) {
     testExeOutput();
     testPlan();
     testPixels();
+    testColourDrift();
     testBlend();
     testPng(argc > 1 ? argv[1] : ".");
     std::printf(failures ? "%d checks failed\n" : "all checks passed\n", failures);

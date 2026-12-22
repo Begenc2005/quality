@@ -44,24 +44,27 @@ jobs:
       - name: WebView2 Runtime
         shell: pwsh
         run: |
-          # Windows 11 has it built in; this server version of Windows may not.
-          $key = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
-          if (Test-Path $key) { "installed: " + (Get-ItemProperty $key).pv; exit 0 }
-          Write-Host "::notice::no WebView2 Runtime on this machine: first look at the app's message about it, then install it with Microsoft's own installer"
+          # Hide the runtime for a moment to see the app's message about it.
+          $clients = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients"
+          $id = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          $had = Test-Path "$clients\$id"
+          if ($had) { Rename-Item "$clients\$id" "hidden" }
           New-Item -ItemType Directory windows-output -Force | Out-Null
           $app = Start-Process build/windows/Safelight/Safelight.exe -PassThru
           Start-Sleep 6
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width,$b.Height
           [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $i.Save("$PWD/windows-output/no-webview2.png")
+          if ($had) { Rename-Item "$clients\hidden" $id }
           if ($app.HasExited) { throw "the app ended without a message" }
+          Get-Content "$env:LOCALAPPDATA/Safelight/log.txt"
           if (-not (Select-String -Path "$env:LOCALAPPDATA/Safelight/log.txt" -Pattern "no WebView2 Runtime" -Quiet)) { throw "the missing runtime was not noticed" }
           Stop-Process $app
+          if ($had) { "installed: " + (Get-ItemProperty "$clients\$id").pv; exit 0 }
           Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "$env:RUNNER_TEMP\webview2.exe"
           $signature = Get-AuthenticodeSignature "$env:RUNNER_TEMP\webview2.exe"
           if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "O=Microsoft Corporation") { throw "unexpected signer" }
           Start-Process "$env:RUNNER_TEMP\webview2.exe" -ArgumentList "/silent","/install" -Wait
-          "installed: " + (Get-ItemProperty $key).pv
       - name: Without a Vulkan driver
         env: { WITHOUT_VULKAN: 1 }
         run: |

@@ -78,7 +78,10 @@ public:
 private:
     ComposeSetup s_;
     Scaler fromAi_, fromInput_, fromOriginal_;
+    void addDrift(int a, int b, std::vector<float>& ai) const;
+
     std::vector<float> aiLow_;           // the AI result seen at the AI input size
+    std::vector<float> drift_;           // how far the AI moved the colours of whole areas
 };
 
 }  // namespace sl

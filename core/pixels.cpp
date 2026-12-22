@@ -18,6 +18,22 @@ float lanczos3(float x) {
     return 3.f * std::sin(p) * std::sin(p / 3.f) / (p * p);
 }
 
+/// Running average over `lines` lines of `length` pixels with three channels each.
+void smear(std::vector<float>& data, int length, int lines, int step, int nextLine, int radius) {
+    std::vector<float> line(static_cast<size_t>(length));
+    for (int l = 0; l < lines; ++l)
+        for (int c = 0; c < 3; ++c) {
+            float* p = data.data() + static_cast<size_t>(l) * nextLine + c;
+            for (int i = 0; i < length; ++i) line[static_cast<size_t>(i)] = p[static_cast<size_t>(i) * step];
+            double sum = 0;
+            for (int i = -radius; i <= radius; ++i) sum += line[static_cast<size_t>(std::clamp(i, 0, length - 1))];
+            for (int i = 0; i < length; ++i) {
+                p[static_cast<size_t>(i) * step] = static_cast<float>(sum / (2 * radius + 1));
+                sum += line[static_cast<size_t>(std::clamp(i + radius + 1, 0, length - 1))] - line[static_cast<size_t>(std::clamp(i - radius, 0, length - 1))];
+            }
+        }
+}
+
 inline uint8_t toByte(float v) { return static_cast<uint8_t>(std::clamp(v + 0.5f, 0.f, 255.f)); }
 
 template <int C, class T>
@@ -243,7 +259,7 @@ Composer::Composer(const ComposeSetup& setup)
       fromInput_(setup.aiW, setup.aiH, setup.outW, setup.outH),
       fromOriginal_(setup.srcW, setup.srcH, setup.outW, setup.outH) {
     s_.keepDetail = s_.keepDetail && !s_.hasAlpha;
-    if (s_.keepDetail) {
+    {
         Scaler down(s_.aiW * kModelScale, s_.aiH * kModelScale, s_.aiW, s_.aiH);
         aiLow_.resize(static_cast<size_t>(s_.aiW) * s_.aiH * 3);
         for (int y = 0; y < s_.aiH; y += 64) {
@@ -252,6 +268,24 @@ Composer::Composer(const ComposeSetup& setup)
                      aiLow_.data() + static_cast<size_t>(y) * s_.aiW * 3);
         }
     }
+    // The models make some areas a little brighter or more colourful. The difference to the
+    // original, averaged over a wide area so that no noise comes back, is taken out again.
+    drift_.resize(aiLow_.size());
+    for (size_t i = 0; i < drift_.size(); ++i) drift_[i] = static_cast<float>(s_.aiInput[i]) - aiLow_[i];
+    const int radius = std::clamp(std::min(s_.aiW, s_.aiH) / 14, 3, 24);
+    for (int pass = 0; pass < 2; ++pass) {
+        smear(drift_, s_.aiW, s_.aiH, 3, s_.aiW * 3, radius);        // along the rows
+        smear(drift_, s_.aiH, s_.aiW, s_.aiW * 3, 3, radius);        // along the columns
+    }
+    if (!s_.keepDetail) aiLow_ = {};
+}
+
+void Composer::addDrift(int a, int b, std::vector<float>& ai) const {
+    std::vector<float> shift(ai.size());
+    const auto [first, last] = fromInput_.sourceRows(a, b);
+    (void)last;
+    fromInput_.run(drift_.data() + static_cast<size_t>(first) * s_.aiW * 3, 3, first, a, b, shift.data());
+    for (size_t i = 0; i < ai.size(); ++i) ai[i] += shift[i];
 }
 
 namespace { constexpr int kReach = 3; }
@@ -270,6 +304,7 @@ void Composer::compose(int y0, int y1, const uint8_t* original, size_t stride, i
     const int rows = b - a;
     std::vector<float> ai(row * static_cast<size_t>(rows));
     fromAi_.run(s_.aiResult, static_cast<size_t>(s_.aiW) * kModelScale * 3, 3, 3, 0, a, b, ai.data());
+    addDrift(a, b, ai);
 
     if (s_.hasAlpha) {
         std::vector<float> alpha(static_cast<size_t>(width) * static_cast<size_t>(rows));

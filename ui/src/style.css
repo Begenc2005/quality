@@ -34,7 +34,7 @@ button { appearance: none; border: 0; background: none; padding: 0; cursor: poin
 .head h1 { margin: 0; font: 400 clamp(40px, 5.2vw, 76px)/.98 var(--serif); letter-spacing: -.012em; text-wrap: balance; }
 .head p { margin: .9em 0 0; font-size: 13px; line-height: 1.65; font-stretch: 87.5%; color: var(--dim); }
 .head p b { font-weight: 500; color: var(--fg); overflow-wrap: anywhere; }
-.head.narrow { max-width: 17rem; }
+.head.narrow { max-width: clamp(150px, calc(17.5vw - 30px), 17rem); }
 .head h1.small { font-size: clamp(30px, 3.4vw, 48px); }
 
 /* Every control label is a strip of masking tape, the way trays are labelled in a darkroom. */
@@ -108,7 +108,7 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 24px; heigh
   .head.wideText { max-width: calc(100vw - 2 * var(--edge)); }
   .head.narrow { max-width: calc(100vw - 2 * var(--edge) - 118px); }
   .head h1 { font-size: clamp(38px, 12vw, 60px); }
-  .head.narrow { max-width: 17rem; }
+  .head.narrow { max-width: clamp(150px, calc(17.5vw - 30px), 17rem); }
 .head h1.small { font-size: clamp(30px, 9vw, 42px); }
   .tape { padding: 8px 18px; }
   .edge i { display: none; }
