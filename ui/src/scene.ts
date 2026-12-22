@@ -139,6 +139,8 @@ export class Scene {
   private cssHeight = 1;
   private frameTimes: number[] = [];
   private frameSum = 0;
+  private steady = 0;
+  private best = 0;
   private lastScrollSpeed = 0;
   private lastInput = 0;
   pause = 0;                                         // milliseconds to rest between two frames
@@ -579,8 +581,16 @@ export class Scene {
     const budget = this.busy ? 40 : 20;
     // Without a real graphics processor even the lowest quality costs all the power that the AI needs.
     this.pause = this.level === 3 && typical > budget * 2.5 ? (this.busy ? 400 : 60) : 0;
-    if (typical > budget && this.level < 3) { this.level++; this.applyResolution(); }
-    else if (typical < budget * 0.45 && this.level > (this.busy ? 1 : 0)) { this.level--; this.applyResolution(); }
+    if (typical > budget && this.level < 3) {
+      // Just raised and already too slow: this is the best this device can do.
+      if (this.steady < 0) this.best = this.level + 1;
+      this.steady = 0;
+      this.level++;
+      this.applyResolution();
+    } else if (typical < budget * 0.9) {
+      this.steady++;
+      if (this.steady > 10 && this.level > Math.max(this.best, this.busy ? 1 : 0)) { this.level--; this.steady = -6; this.applyResolution(); }
+    }
   }
 
   private begin(name: keyof Scene["programs"], model?: Mat4) {

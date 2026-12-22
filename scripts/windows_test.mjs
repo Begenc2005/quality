@@ -50,9 +50,16 @@ const estimated = async () => { await page.waitForFunction(() => document.queryS
 const note = (text) => page.waitForSelector(`.note.here:has-text("${text}")`, { timeout: 60000 });
 const shot = (name) => page.screenshot({ path: path.join(out, name + ".png") });
 /** Drops real files on the page, the way Explorer does. */
+let withoutPath = false;
 async function drop(...names) {
   await page.evaluate(() => { document.getElementById("t")?.remove(); const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.id = "t"; i.style.display = "none"; document.body.append(i); });
-  await page.locator("#t").setInputFiles(names.map((n) => path.join(pictures, n)));
+  // Real paths need the plain protocol; the comfortable call would only send the bytes.
+  const session = await page.context().newCDPSession(page);
+  const { root } = await session.send("DOM.getDocument");
+  const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#t" });
+  if (withoutPath) await page.locator("#t").setInputFiles(names.map((n) => path.join(pictures, n)));
+  else await session.send("DOM.setFileInputFiles", { nodeId, files: names.map((n) => path.join(pictures, n)) });
+  await session.detach();
   await page.evaluate(() => { const d = new DataTransfer(); for (const f of document.getElementById("t").files) d.items.add(f); window.dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true })); });
 }
 const saveLog = () => { if (existsSync(path.join(data, "log.txt"))) copyFileSync(path.join(data, "log.txt"), path.join(out, "app-log.txt")); };
@@ -117,7 +124,11 @@ await test("Fast: the photo develops tile by tile with the real engine", async (
   results.fast = newest();
 });
 await test("Photo: the large model gives a result", async () => { await bench(); await develop("Göl kenarı.bmp", "Photo", "photo"); });
-await test("Illustration: the third model gives a result, from WebP", async () => { await bench(); await develop("cat two.webp", "Illustration", "illustration"); });
+await test("Illustration: the third model gives a result, from WebP without a file path", async () => {
+  await bench();
+  withoutPath = true;
+  try { await develop("cat two.webp", "Illustration", "illustration"); } finally { withoutPath = false; }
+});
 await test("cancel ends the engine at once", async () => {
   await bench();
   await drop("Göl kenarı.bmp");

@@ -370,7 +370,7 @@ void App::setUpPage() {
                 ComPtr<IUnknown> item;
                 ComPtr<ICoreWebView2File> file;
                 Text path;
-                if (SUCCEEDED(objects->GetValueAtIndex(i, &item)) && item && SUCCEEDED(item.As(&file)) && SUCCEEDED(file->get_Path(&path))) files.emplace_back(path.view());
+                if (SUCCEEDED(objects->GetValueAtIndex(i, &item)) && item && SUCCEEDED(item.As(&file)) && SUCCEEDED(file->get_Path(&path)) && !path.view().empty()) files.emplace_back(path.view());
             }
         }
         handle(*message, std::move(files));
@@ -403,7 +403,17 @@ void App::serve(ICoreWebView2WebResourceRequestedEventArgs* args) {
     path = path.substr(0, path.find_first_of(L"?#"));
 
     if (method.view() == L"POST" && path == L"/upload") {
-        // A photo from the webcam, as raw bytes.
+        // A photo from the webcam, or one dragged out of another program, as raw bytes.
+        std::string title;
+        ComPtr<ICoreWebView2HttpRequestHeaders> headers;
+        Text given;
+        if (SUCCEEDED(request->get_Headers(&headers)) && SUCCEEDED(headers->GetHeader(L"X-Name", &given))) {
+            const std::string coded = utf8(given.view());
+            for (size_t i = 0; i < coded.size(); ++i) {
+                if (coded[i] == '%' && i + 2 < coded.size()) { title += static_cast<char>(std::strtol(coded.substr(i + 1, 2).c_str(), nullptr, 16)); i += 2; }
+                else title += coded[i];
+            }
+        }
         ComPtr<IStream> body;
         ComPtr<ICoreWebView2Deferral> deferral;
         ComPtr<ICoreWebView2WebResourceRequestedEventArgs> keep = args;
@@ -415,14 +425,14 @@ void App::serve(ICoreWebView2WebResourceRequestedEventArgs* args) {
         ULONG got = 0;
         while (body && SUCCEEDED(body->Read(chunk.data(), static_cast<ULONG>(chunk.size()), &got)) && got) out.write(chunk.data(), got);
         out.close();
-        workers_->post([this, file, keep, deferral] {
+        workers_->post([this, file, keep, deferral, title] {
             std::string text;
             try {
                 SYSTEMTIME t;
                 GetLocalTime(&t);
                 char name[64];
                 sprintf_s(name, "Photo %04d-%02d-%02d %02d.%02d.%02d.jpg", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-                text = prints_->take(file, name, true).json().dump();
+                text = prints_->take(file, title.empty() ? name : title, true).json().dump();
             } catch (const Trouble& t) { text = Json(Json::Object{{"error", t.code}}).dump(); } catch (const std::exception&) { text = R"({"error":"camera_failed"})"; }
             onWindow([this, text, keep, deferral] { keep->put_Response(response(text, 200, L"application/json").Get()); deferral->Complete(); });
         });

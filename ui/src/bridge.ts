@@ -127,14 +127,22 @@ export class Bridge {
     return this.request((message) => (this.windows ?? window.SafelightHost)!.postMessage(message), method, params);
   }
   /** Files dropped on the window. On Windows the app reads them from their real place on the disk. */
-  drop(files: FileList): Promise<Picked> {
-    return this.request((message) => this.windows!.postMessageWithAdditionalObjects!(message, files), "dropImages", {});
+  async drop(list: FileList): Promise<Picked> {
+    const files = [...list];                       // the browser empties the list as soon as the event is over
+    const picked = await this.request<Picked>((message) => this.windows!.postMessageWithAdditionalObjects!(message, files), "dropImages", {});
+    if (picked.images.length || picked.problems.length) return picked;
+    // Pictures dragged out of a browser or a mail have no place on the disk: send their bytes.
+    for (const file of files) {
+      try { picked.images.push(await this.upload(file, file.name)); }
+      catch (e) { picked.problems.push({ name: file.name, code: e instanceof HostError ? e.code : "damaged_file" }); }
+    }
+    return picked;
   }
   get canDrop() { return !!this.windows?.postMessageWithAdditionalObjects; }
 
-  /** Sends a photo taken by the webcam as raw bytes. */
-  async upload(photo: Blob): Promise<SourceImage> {
-    const response = await fetch("/upload", { method: "POST", body: photo });
+  /** Sends a photo that is no file yet, for example from the webcam, as raw bytes. */
+  async upload(photo: Blob, name = ""): Promise<SourceImage> {
+    const response = await fetch("/upload", { method: "POST", body: photo, headers: { "X-Name": encodeURIComponent(name) } });
     const answer = await response.json();
     if (answer.error) throw new HostError(answer.error);
     return answer;
