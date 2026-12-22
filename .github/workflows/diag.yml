@@ -1,0 +1,28 @@
+name: Diagnose
+on: { push: { branches: ["diag/**"] } }
+jobs:
+  engine:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python scripts/fetch_components.py engine vulkan-runtime mesa-windows
+      - shell: pwsh
+        run: |
+          (Get-Item C:\Windows\System32\vulkan-1.dll).VersionInfo | Format-List FileVersion
+          $env:VK_DRIVER_FILES = (Resolve-Path third_party/mesa/x64/lvp_icd.x86_64.json).Path
+          $env:PATH = (Resolve-Path third_party/mesa/x64).Path + ";" + $env:PATH
+          $exe = "third_party/engine/realesrgan-ncnn-vulkan.exe"
+          function Try-It($name, $arguments, $seconds) {
+            "=== $name"
+            $w = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process $exe -ArgumentList $arguments -PassThru -NoNewWindow -RedirectStandardError "$name.err" -RedirectStandardOutput "$name.out"
+            if (-not $p.WaitForExit($seconds * 1000)) { "TIMEOUT cpu $($p.TotalProcessorTime.TotalSeconds)"; $p.Kill() }
+            "$($w.Elapsed.TotalSeconds) s, exit $($p.ExitCode)"
+            Get-Content "$name.err" -Tail 30; Get-Content "$name.out" -Tail 5
+          }
+          Try-It "small" "-i third_party/engine/input.jpg -o out.png -n realesr-animevideov3 -m models -s 4 -t 64 -v" 200
+          New-Item -ItemType Directory in, out | Out-Null
+          Copy-Item third_party/engine/input.jpg in/a.jpg; Copy-Item third_party/engine/input.jpg in/b.jpg
+          Try-It "folder" "-i in -o out -n realesr-animevideov3 -m models -s 4 -t 64 -j 1:1:1 -f png -v" 200
+          Get-ChildItem out
