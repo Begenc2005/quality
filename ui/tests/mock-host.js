@@ -15,7 +15,7 @@
   const calls = (window.mockCalls = []);
   const deleted = new Map();
   let job = 0;
-  const send = (message) => window.safelightReceive(message);
+  const send = (message) => window.safelightReceive(JSON.parse(JSON.stringify(message)));
   window.mockEmit = (event, data) => send({ event, data });
   const blobs = {};
   const cut = async (name, x, y, w, h) => {

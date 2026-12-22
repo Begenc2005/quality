@@ -51,5 +51,102 @@ jobs:
           npm run build
         working-directory: ui
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;3.31.6" > /dev/null
-      - run: ./gradlew assembleRelease --console=plain
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.SAFELIGHT_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.SAFELIGHT_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.SAFELIGHT_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SAFELIGHT_KEY_PASSWORD }}
+        run: |
+          file="$RUNNER_TEMP/safelight.keystore"
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$file"
+          else
+            echo "::notice::No signing key in the repository secrets. This build gets a temporary key: a later version signed with another key can only be installed after removing this one."
+            PASSWORD=$(openssl rand -hex 24); KEY_PASSWORD=$PASSWORD; ALIAS=safelight
+            echo "::add-mask::$PASSWORD"
+            keytool -genkeypair -keystore "$file" -storetype PKCS12 -storepass "$PASSWORD" -alias "$ALIAS" -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Safelight"
+          fi
+          { echo "SAFELIGHT_KEYSTORE=$file"; echo "SAFELIGHT_KEYSTORE_PASSWORD=$PASSWORD"; echo "SAFELIGHT_KEY_ALIAS=$ALIAS"; echo "SAFELIGHT_KEY_PASSWORD=$KEY_PASSWORD"; } >> "$GITHUB_ENV"
+      - run: ./gradlew assembleRelease assembleDebug assembleDebugAndroidTest --console=plain
         working-directory: android
+      - name: Collect and check the APK
+        run: |
+          mkdir -p out && cp android/app/build/outputs/apk/release/app-release.apk out/Safelight-Android.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk out/
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose --min-sdk-version 26 out/Safelight-Android.apk
+          "$tools/zipalign" -c -P 16 -v 4 out/Safelight-Android.apk | tail -1
+          python3 scripts/check_pages.py out/Safelight-Android.apk
+          rm -f "$RUNNER_TEMP/safelight.keystore"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: Safelight-Android, path: out/Safelight-Android.apk, if-no-files-found: error }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: android-test-apks, path: out/*.apk, retention-days: 3 }
+
+  android-device:
+    name: Android emulator
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: android-test-apks, path: apks }
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 5120M
+          heap-size: 512M
+          disk-size: 8G
+          emulator-boot-timeout: 900
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: bash scripts/device_test.sh apks device-output
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: android-emulator-output, path: device-output }
+
+  tests:
+    name: Core, engine and interface tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/.downloads
+          key: components-tests-${{ hashFiles('scripts/components.json') }}
+      - run: python3 scripts/fetch_components.py engine ncnn-linux
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq mesa-vulkan-drivers libvulkan1 zlib1g-dev ninja-build
+          pip install --break-system-packages numpy pillow
+      - run: |
+          cmake -S core/tests -B build/core -G Ninja && cmake --build build/core
+          build/core/core_test build/core
+      - name: Engine on the processor and on software Vulkan
+        run: python3 scripts/test_engine.py build/core/engine_tool build/engine-output --gpu
+      - working-directory: ui
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+          npm run build
+          node tests/behaviour.mjs
+          node tests/screens.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-output
+          path: |
+            ui/test-output
+            build/engine-output/*.png
