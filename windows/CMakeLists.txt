@@ -24,7 +24,7 @@ file(GLOB SOURCES CONFIGURE_DEPENDS src/*.cpp src/*.h)
 set(CORE ${REPO}/core)
 add_executable(Safelight WIN32 ${SOURCES} res/app.rc res/app.manifest
     ${CORE}/json.cpp ${CORE}/plan.cpp ${CORE}/pixels.cpp ${CORE}/png_writer.cpp)
-target_include_directories(Safelight PRIVATE src res ${THIRD}/webview2/build/native/include)
+target_include_directories(Safelight PRIVATE res ${THIRD}/webview2/build/native/include)
 target_compile_definitions(Safelight PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN
     WINVER=0x0A00 _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A00000B)
 target_compile_options(Safelight PRIVATE /W4 /utf-8 /permissive- /EHsc)

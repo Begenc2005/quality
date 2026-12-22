@@ -1,4 +1,4 @@
-#include "share.h"
+#include "sharing.h"
 
 #include <shlobj.h>
 #include <shobjidl_core.h>

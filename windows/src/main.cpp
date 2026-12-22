@@ -24,7 +24,7 @@
 #include "gpu.h"
 #include "images.h"
 #include "prints.h"
-#include "share.h"
+#include "sharing.h"
 #include "util.h"
 
 using namespace Microsoft::WRL;
