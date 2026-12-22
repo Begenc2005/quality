@@ -21,7 +21,9 @@ endforeach()
 add_subdirectory(${THIRD}/libwebp-1.6.0 ${CMAKE_BINARY_DIR}/libwebp EXCLUDE_FROM_ALL)
 
 file(GLOB SOURCES CONFIGURE_DEPENDS src/*.cpp src/*.h)
-add_executable(Safelight WIN32 ${SOURCES} res/app.rc res/app.manifest)
+set(CORE ${REPO}/core)
+add_executable(Safelight WIN32 ${SOURCES} res/app.rc res/app.manifest
+    ${CORE}/json.cpp ${CORE}/plan.cpp ${CORE}/pixels.cpp ${CORE}/png_writer.cpp)
 target_include_directories(Safelight PRIVATE src res ${THIRD}/webview2/build/native/include)
 target_compile_definitions(Safelight PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN
     WINVER=0x0A00 _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A00000B)
@@ -30,3 +32,20 @@ target_link_libraries(Safelight PRIVATE
     zlib_static webp
     ${THIRD}/webview2/build/native/x64/WebView2LoaderStatic.lib
     windowscodecs shlwapi shell32 ole32 oleaut32 user32 gdi32 dwmapi dxgi version runtimeobject)
+
+# The portable folder: the program, the interface, the engine and the models.
+set(PACKAGE "${CMAKE_BINARY_DIR}/Safelight")
+add_custom_target(package ALL DEPENDS Safelight
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${PACKAGE}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${PACKAGE}/engine" "${PACKAGE}/models"
+    COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:Safelight>" "${PACKAGE}/"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${REPO}/ui/dist" "${PACKAGE}/ui"
+    COMMAND ${CMAKE_COMMAND} -E copy "${REPO}/THIRD_PARTY_LICENSES.md" "${PACKAGE}/ui/"
+    COMMAND ${CMAKE_COMMAND} -E copy "${REPO}/THIRD_PARTY_LICENSES.md" "${PACKAGE}/"
+    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/res/Read me.txt" "${PACKAGE}/"
+    COMMAND ${CMAKE_COMMAND} -E copy "${THIRD}/engine/realesrgan-ncnn-vulkan.exe" "${THIRD}/engine/vcomp140.dll" "${PACKAGE}/engine/"
+    COMMAND ${CMAKE_COMMAND} -E copy
+        "${REPO}/models/realesrgan-x4plus.param" "${REPO}/models/realesrgan-x4plus.bin"
+        "${REPO}/models/realesrgan-x4plus-anime.param" "${REPO}/models/realesrgan-x4plus-anime.bin"
+        "${REPO}/models/realesr-animevideov3-x4.param" "${REPO}/models/realesr-animevideov3-x4.bin" "${PACKAGE}/models/"
+    VERBATIM)
