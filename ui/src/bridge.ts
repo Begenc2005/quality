@@ -129,7 +129,8 @@ export class Bridge {
   /** Files dropped on the window. On Windows the app reads them from their real place on the disk. */
   async drop(list: FileList): Promise<Picked> {
     const files = [...list];                       // the browser empties the list as soon as the event is over
-    const picked = await this.request<Picked>((message) => this.windows!.postMessageWithAdditionalObjects!(message, files), "dropImages", {});
+    const picked = await this.request<Picked>((message) => this.windows!.postMessageWithAdditionalObjects!(message, files), "dropImages", {})
+      .catch((): Picked => ({ images: [], problems: [] }));   // WebView2 refuses files that exist only in memory
     if (picked.images.length || picked.problems.length) return picked;
     // Pictures dragged out of a browser or a mail have no place on the disk: send their bytes.
     for (const file of files) {
