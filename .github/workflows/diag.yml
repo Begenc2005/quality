@@ -10,8 +10,8 @@ jobs:
       - shell: pwsh
         run: |
           (Get-Item C:\Windows\System32\vulkan-1.dll).VersionInfo | Format-List FileVersion
-          $env:VK_DRIVER_FILES = (Resolve-Path third_party/mesa/x64/lvp_icd.x86_64.json).Path
-          $env:PATH = (Resolve-Path third_party/mesa/x64).Path + ";" + $env:PATH
+          New-Item HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Force | Out-Null
+          New-ItemProperty HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Name (Resolve-Path third_party/mesa/x64/lvp_icd.x86_64.json).Path -Value 0 -PropertyType DWord -Force | Out-Null
           $exe = "third_party/engine/realesrgan-ncnn-vulkan.exe"
           function Try-It($name, $arguments, $seconds) {
             "=== $name"
