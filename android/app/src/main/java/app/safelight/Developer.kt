@@ -111,10 +111,15 @@ class Developer(private val context: Context, private val prints: Prints) {
     private fun emit(event: String, data: JSONObject) { listener?.invoke(event, data) }
 
     private fun run(job: Job) {
+        // The job leaves the list before anyone hears about it, so the list is right when they look.
+        fun done(event: String, data: JSONObject) {
+            val left = synchronized(jobs) { jobs.remove(job); jobs.size }
+            emit(event, data.put("job", job.id))
+            if (left == 0) status?.invoke(null, 100)
+        }
         try {
             if (job.cancelled) throw Trouble("cancelled")
-            val item = develop(job)
-            emit("finished", JSONObject().put("job", job.id).put("item", item))
+            done("finished", JSONObject().put("item", develop(job)))
         } catch (e: Throwable) {
             val code = when {
                 job.cancelled -> "cancelled"
@@ -124,10 +129,7 @@ class Developer(private val context: Context, private val prints: Prints) {
                 else -> "engine_failed"
             }
             if (code != "cancelled") Log.e("Safelight", "job failed: $code", e)
-            emit("failed", JSONObject().put("job", job.id).put("code", code))
-        } finally {
-            val left = synchronized(jobs) { jobs.remove(job); jobs.size }
-            if (left == 0) status?.invoke(null, 100)
+            done("failed", JSONObject().put("code", code))
         }
     }
 

@@ -735,11 +735,11 @@ export class Scene {
     draw(gl, m.ground);
     // Sheets waiting for their turn beside the tray.
     for (let i = 0; i < Math.min(this.waiting, 5); i++) {
-      const x = this.wide ? TRAY[0] - 3.35 : TRAY[0] - 0.9, z = this.wide ? 0.1 : -2.85, turn = Math.sin(i * 5.3) * 0.12;
+      const x = this.wide ? TRAY[0] - 3.35 : TRAY[0] + 0.95, z = this.wide ? 0.1 : 2.85, turn = Math.sin(i * 5.3) * 0.12;
       this.blend(true);
-      this.shadow(x + i * 0.03, z, 1.2, 0.95, 0.03 + i * 0.012, 0.02, 0.5, turn);
+      this.shadow(x + i * 0.03, z, 1.0, 0.8, 0.03 + i * 0.012, 0.02, 0.5, turn);
       this.blend(false);
-      this.paper(this.blank, place([x + i * 0.03, 0.012 + i * 0.014, z], [1, 1, 1], turn), { photo: 0, w: 1.2, h: 0.95, curl: 0.03, developed: 0 });
+      this.paper(this.blank, place([x + i * 0.03, 0.012 + i * 0.014, z], [1, 1, 1], turn), { photo: 0, w: 1.0, h: 0.8, curl: 0.03, developed: 0 });
     }
   }
 

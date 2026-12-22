@@ -45,7 +45,8 @@ async function stop() {
 }
 const here = (label, seconds = 60) => page.waitForSelector(`section[aria-label="${label}"].here`, { timeout: seconds * 1000 });
 const press = (text) => page.locator(".place.here button:visible, .note.here button:visible").filter({ hasText: text }).or(page.locator(`.place.here button[aria-label*="${text}"]:visible`)).first().click({ timeout: 30000 });
-const estimated = () => page.waitForFunction(() => document.querySelector(".tape.main small")?.innerText.startsWith("about"), null, { timeout: 900000 });
+const estimated = async () => { await page.waitForFunction(() => document.querySelector(".tape.main small")?.innerText.match(/^about|^Not possible/), null, { timeout: 900000, polling: 500 });
+  if (await page.locator(".tape.main:visible").innerText().then((t) => t.includes("Not possible"))) throw new Error("the app says: " + (await page.locator(".advice").innerText())); };
 const note = (text) => page.waitForSelector(`.note.here:has-text("${text}")`, { timeout: 60000 });
 const shot = (name) => page.screenshot({ path: path.join(out, name + ".png") });
 /** Drops real files on the page, the way Explorer does. */
@@ -83,7 +84,7 @@ rmSync(data, { recursive: true, force: true });
 if (process.env.WITHOUT_VULKAN) {
   await test("a PC without Vulkan gets a clear explanation", async () => {
     await start([path.join(pictures, "disc.png")]);
-    await note("Vulkan");
+    await page.waitForSelector(".advice:has-text('Vulkan')", { timeout: 60000 });
     await shot("no-vulkan");
     await stop();
   });

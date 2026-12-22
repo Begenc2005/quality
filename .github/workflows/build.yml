@@ -75,8 +75,9 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item third_party/vulkan-runtime/VulkanRT-X64-1.4.370.0-Components/x64/vulkan-1.dll C:\Windows\System32\ -Force
-          $env:VK_DRIVER_FILES = (Resolve-Path third_party/mesa/x64/lvp_icd.x86_64.json).Path
-          $env:PATH = (Resolve-Path third_party/mesa/x64).Path + ";" + $env:PATH
+          # Registered like a real driver: the loader ignores environment variables when it runs as administrator.
+          New-Item HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Force | Out-Null
+          New-ItemProperty HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Name (Resolve-Path third_party/mesa/x64/lvp_icd.x86_64.json).Path -Value 0 -PropertyType DWord -Force | Out-Null
           node scripts/windows_test.mjs build/windows/Safelight test-pictures windows-output
           $code = $LASTEXITCODE
           python -X utf8 scripts/check_results.py windows-output test-pictures

@@ -18,7 +18,7 @@ const MODE_WORDS: Record<Mode, [string, string]> = {
 const TIME_LIMIT = 180;
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-interface Task { source: SourceImage; job: string | null; item: HistoryItem | null; failed: string | null; textures: PrintTextures | null; afterSize: [number, number] }
+interface Task { source: SourceImage; job: string | null; item: HistoryItem | null; failed: string | null; textures: PrintTextures | null; afterSize: [number, number]; start: Promise<void> | null }
 
 export class App {
   private scene: Scene;
@@ -38,6 +38,7 @@ export class App {
   private current = 0;
   private estimate: Estimate | null = null;
   private estimateTurn = 0;
+  private impossible: string | null = null;  // why this device cannot develop the photo
   private item: HistoryItem | null = null;   // the print on the finishing table
   private history: HistoryItem[] = [];
   private thumbs = new Map<string, WebGLTexture>();
@@ -289,9 +290,10 @@ export class App {
         advice.push(`The AI reads every pixel. `, el("button", { class: "link", onclick: () => this.setLimit(TIME_LIMIT) }, "Back to the quick way"));
       if (e.outputReduced) advice.push(`The result is ${megapixels(e.outWidth, e.outHeight)}, the largest this device can hold.`);
     }
+    if (this.impossible) advice.push(explain(this.impossible));
     clear(u.details, el("p", { style: "margin:0" }, ...lines));
     clear(u.advice, ...advice);
-    u.cost.textContent = e ? (s.length > 1 ? `about ${duration(e.seconds)} each` : `about ${duration(e.seconds)}`) : "Timing this device";
+    u.cost.textContent = e ? (s.length > 1 ? `about ${duration(e.seconds)} each` : `about ${duration(e.seconds)}`) : this.impossible ? "Not possible now" : "Timing this device";
   }
 
   private say(text: string, options: { action?: [string, () => void]; stay?: boolean } = {}) {
@@ -381,6 +383,7 @@ export class App {
     previous.forEach((s) => this.drop(s));
     this.item = null;
     this.estimate = null;
+    this.impossible = null;
     this.limit = TIME_LIMIT;
     const s = this.scene, h = s.hero, first = picked.images[0];
     let textures: PrintTextures;
@@ -423,6 +426,7 @@ export class App {
     if (!this.sources.length) return;
     const turn = ++this.estimateTurn;
     this.estimate = null;
+    this.impossible = null;
     this.showDetails();
     try {
       const e = await this.bridge.call("estimate", { id: this.sources[0].id, mode: this.mode, scale: this.scale, limit: this.limit });
@@ -430,7 +434,12 @@ export class App {
       this.estimate = e;
       this.showDetails();
       this.showChoices();
-    } catch (error) { if (turn === this.estimateTurn) this.trouble(error); }
+    } catch (error) {
+      if (turn !== this.estimateTurn) return;
+      // This stays on the bench until something changes; a message that disappears would leave a riddle.
+      this.impossible = error instanceof HostError ? error.code : "engine_failed";
+      this.showDetails();
+    }
   }
 
   // ---------------------------------------------------------------- tray
@@ -440,7 +449,7 @@ export class App {
     this.hush();
     this.estimateTurn++;
     const settings = { mode: this.mode, scale: this.scale, limit: this.limit };
-    this.tasks = this.sources.map((source) => ({ source, job: null, item: null, failed: null, textures: null, afterSize: [1, 1] as [number, number] }));
+    this.tasks = this.sources.map((source) => ({ source, job: null, item: null, failed: null, textures: null, afterSize: [1, 1] as [number, number], start: null }));
     this.sources = [];
     this.current = 0;
     this.tasks[0].textures = this.scene.hero.textures;
@@ -486,18 +495,21 @@ export class App {
   private async tile(t: { job: string; index: number; columns: number; rows: number; x: number; y: number; w: number; h: number; url: string }) {
     const task = this.tasks.find((k) => k.job === t.job);
     if (!task) return;
-    if (!task.textures) task.textures = await this.prepare(task.source);
-    const s = this.scene, showing = this.tasks[this.current] === task;
-    if (showing && task.afterSize[0] === 1) {
-      // The enhanced picture starts as a copy of the original, large enough for real detail.
+    const s = this.scene;
+    if (this.tasks[this.current] !== task) return;
+    // The enhanced picture starts as a copy of the original, large enough for real detail.
+    // Tiles that arrive in the meantime wait for it.
+    task.start ??= (async () => {
+      task.textures ??= await this.prepare(task.source);
       const f = Math.min(2048 / Math.max(task.source.width, task.source.height), 4);
-      task.afterSize = [Math.max(1, Math.round(task.source.width * f)), Math.max(1, Math.round(task.source.height * f))];
+      const [w, h] = (task.afterSize = [Math.max(1, Math.round(task.source.width * f)), Math.max(1, Math.round(task.source.height * f))]);
       s.setTiles(t.columns, t.rows);
-      const start = await this.loadPicture(task.source.preview, { resizeWidth: task.afterSize[0], resizeHeight: task.afterSize[1], resizeQuality: "medium" });
-      s.replaceTexture(task.textures.after, start);
-      start.close();
-    }
-    if (!showing) return;
+      const copy = await this.loadPicture(task.source.preview, { resizeWidth: w, resizeHeight: h, resizeQuality: "medium" });
+      s.replaceTexture(task.textures.after, copy);
+      copy.close();
+    })();
+    try { await task.start; } catch { return; }
+    if (this.tasks[this.current] !== task) return;
     const [w, h] = task.afterSize;
     const x0 = Math.round(t.x * w), y0 = Math.round(t.y * h), x1 = Math.round((t.x + t.w) * w), y1 = Math.round((t.y + t.h) * h);
     try {
@@ -548,7 +560,7 @@ export class App {
       s.free(h.textures?.before, h.textures?.after);
       h.textures = next.textures;
       h.aspect = next.source.width / next.source.height;
-      h.s.set({ x: TRAY[0] - (s.wide ? 3.4 : 0.9), z: s.wide ? 0.1 : -2.85, y: 0.3, w: 1.2, h: 0.95, developed: 0, turn: 0 });
+      h.s.set({ x: TRAY[0] + (s.wide ? -3.4 : 0.95), z: s.wide ? 0.1 : 2.85, y: 0.3, w: 1.0, h: 0.8, developed: 0, turn: 0 });
       void this.carryToTray();
       if (next.item || next.failed) { await wait(1200); await this.settleTask(next); }
       return;
@@ -627,7 +639,7 @@ export class App {
   /** The app was closed and opened again while the engine kept working. */
   private async resume() {
     const jobs = this.device.jobs;
-    this.tasks = jobs.map((j) => ({ source: j.source, job: j.job, item: null, failed: null, textures: null, afterSize: [1, 1] as [number, number] }));
+    this.tasks = jobs.map((j) => ({ source: j.source, job: j.job, item: null, failed: null, textures: null, afterSize: [1, 1] as [number, number], start: null }));
     this.current = 0;
     const s = this.scene, first = this.tasks[0];
     first.textures = await this.prepare(first.source);

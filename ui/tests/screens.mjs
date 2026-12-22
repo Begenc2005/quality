@@ -85,6 +85,24 @@ for (const size of ["desktop", "phone"]) {
     await page.waitForTimeout(6500);
     await shot();
   });
+  // A tall photo, several photos in the queue and a message.
+  const tall = (id) => ({ id, name: `Yıldızlı gece ${id}.jpg`, width: 480, height: 640, hasAlpha: false, preview: "/fixtures/stars.jpg" });
+  await scene(size, "6-tall", { pick: [tall("1"), tall("2"), tall("3")], tileDelay: 400, stopAt: 9, columns: 3, rows: 4 }, async (page, shot) => {
+    await press(page, "Choose a photo");
+    await page.waitForTimeout(4000);
+    await shot("6-tall-bench");
+    await press(page, "Develop");
+    await page.waitForTimeout(9000);
+    await shot("6-tall-tray");
+  });
+  await scene(size, "7-message", { fail: "no_vulkan", tileDelay: 1, columns: 1, rows: 1 }, async (page, shot) => {
+    await press(page, "Choose a photo");
+    await page.waitForTimeout(3000);
+    await press(page, "Develop");
+    await page.waitForSelector(".note.here", { timeout: 120000 });
+    await page.waitForTimeout(2500);
+    await shot();
+  });
   await scene(size, "5-line", {}, async (page, shot) => {
     await press(page, "Drying line");
     await page.waitForTimeout(4500);

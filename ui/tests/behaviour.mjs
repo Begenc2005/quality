@@ -106,6 +106,11 @@ for (const [code, words] of [["no_vulkan", "Vulkan"], ["out_of_memory", "not eno
     await t.here("Bench");
     await t.page.waitForSelector(".tape.main:visible:has-text('Develop')");
   });
+await test("a device that cannot run the AI says so for as long as the photo lies there", { errors: { estimate: "no_vulkan" } }, async (t) => {
+  await t.press("Choose a photo");
+  await t.page.waitForSelector(".advice:visible:has-text('Vulkan')");
+  await t.page.waitForSelector(".tape.main:visible:has-text('Not possible now')");
+});
 await test("a damaged file is explained", { pick: [], problems: [{ name: "x.jpg", code: "damaged_file" }] }, async (t) => {
   await t.press("Choose a photo");
   await t.note("damaged");

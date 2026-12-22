@@ -15,6 +15,7 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Observer
 import org.json.JSONObject
 import java.io.File
 
@@ -28,10 +29,13 @@ class CameraBox(private val activity: ComponentActivity, private val behind: Fra
     private var provider: ProcessCameraProvider? = null
     private var frame = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
 
-    fun open(front: Boolean, done: (Result<JSONObject>) -> Unit) {
+    /** Answers when the live picture is really there. A camera that does not start gets a second chance. */
+    fun open(front: Boolean, done: (Result<JSONObject>) -> Unit) = start(front, 2, done)
+
+    private fun start(front: Boolean, chances: Int, done: (Result<JSONObject>) -> Unit) {
         val future = ProcessCameraProvider.getInstance(activity)
         future.addListener({
-            done(runCatching {
+            val opened = runCatching {
                 val p = try { future.get() } catch (e: Exception) { throw Trouble("camera_failed", e) }
                 provider = p
                 val back = p.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
@@ -61,7 +65,28 @@ class CameraBox(private val activity: ComponentActivity, private val behind: Fra
                 val r = info.resolution
                 JSONObject().put("width", if (sideways) r.height else r.width).put("height", if (sideways) r.width else r.height)
                     .put("hasFlash", camera.cameraInfo.hasFlashUnit()).put("canSwitch", back && self).put("mirrored", lens == CameraSelector.DEFAULT_FRONT_CAMERA)
-            })
+            }
+            val v = view
+            if (opened.isFailure || v == null) { done(opened); return@addListener }
+            var answered = false
+            val states = v.previewStreamState
+            val watch = object : Observer<PreviewView.StreamState> {
+                override fun onChanged(value: PreviewView.StreamState) {
+                    if (answered || value != PreviewView.StreamState.STREAMING) return
+                    answered = true
+                    states.removeObserver(this)
+                    done(opened)
+                }
+            }
+            states.observe(activity, watch)
+            behind.postDelayed({
+                if (!answered) {
+                    answered = true
+                    states.removeObserver(watch)
+                    provider?.unbindAll()
+                    if (chances > 1) start(front, chances - 1, done) else done(Result.failure(Trouble("camera_failed")))
+                }
+            }, 12_000)
         }, ContextCompat.getMainExecutor(activity))
     }
 
