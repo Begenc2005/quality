@@ -76,6 +76,8 @@ interface Methods {
   cameraFrame: { params: { x: number; y: number; w: number; h: number }; result: null };
   capture: { params: { flash: boolean }; result: SourceImage };
   closeCamera: { params: Record<string, never>; result: null };
+  /** The room is bright or dark now: the system's own bars follow. */
+  daylight: { params: { on: boolean }; result: null };
   haptic: { params: { kind: "tick" | "land" | "shutter" }; result: null };
   leave: { params: Record<string, never>; result: null };
   setPreference: { params: { key: string; value: string }; result: null };

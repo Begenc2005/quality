@@ -233,6 +233,10 @@ export class App {
     const value = Math.round(d * 100);
     if (this.labels.dataset.day === String(value)) return;
     this.labels.dataset.day = String(value);
+    if (this.device && value > 50 !== this.bright) {
+      this.bright = value > 50;
+      void this.bridge.call("daylight", { on: this.bright }).catch(() => undefined);
+    }
     const blend = (a: number[], b: number[]) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i], d))).join(",")})`;
     const root = document.documentElement.style;
     root.setProperty("--fg", blend([250, 205, 165], [28, 25, 23]));
@@ -1114,6 +1118,7 @@ export class App {
 
   // ---------------------------------------------------------------- every frame
 
+  private bright = false;
   private lastDrawn = 0;
   private lastGate = "";
   private loop = (now: number) => {

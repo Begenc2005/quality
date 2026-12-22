@@ -522,6 +522,14 @@ void App::handle(const Json& m, std::vector<fs::path> files) {
             all.set(p["key"].str(), p["value"]);
             writeText(dataFolder() / L"choices.json", all.dump());
             answer(id, {});
+        } else if (method == "daylight") {
+            const bool on = p["on"].boolean();
+            const BOOL dark = !on;
+            const COLORREF caption = on ? RGB(0xF3, 0xEE, 0xE3) : RGB(0x12, 0x0A, 0x08), text = on ? RGB(0x1C, 0x19, 0x17) : RGB(0xF7, 0xC7, 0x9B);
+            DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof dark);
+            DwmSetWindowAttribute(window_, DWMWA_CAPTION_COLOR, &caption, sizeof caption);
+            DwmSetWindowAttribute(window_, DWMWA_TEXT_COLOR, &text, sizeof text);
+            answer(id, {});
         } else answer(id, {});              // haptic, leave and the native camera exist only on phones
     } catch (const Trouble& t) { answer(id, {}, t.code); } catch (const std::exception& e) { logLine(e.what()); answer(id, {}, "engine_failed"); }
 }

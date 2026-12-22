@@ -30,6 +30,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONArray
@@ -210,6 +211,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
             "closeCamera" -> now { camera.close() }
+            "daylight" -> now {
+                WindowCompat.getInsetsController(window, web).apply { val on = p.getBoolean("on"); isAppearanceLightStatusBars = on; isAppearanceLightNavigationBars = on }
+                null
+            }
             "haptic" -> now {
                 web.performHapticFeedback(when (p.getString("kind")) {
                     "tick" -> HapticFeedbackConstants.CLOCK_TICK

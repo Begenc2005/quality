@@ -17,7 +17,7 @@ rmSync(home, { recursive: true, force: true });
 await cp(packageFolder, home, { recursive: true });   // cpSync spoils letters outside ASCII on Windows
 const data = path.join(process.env.LOCALAPPDATA, "Safelight");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const powershell = (code) => execFileSync("powershell", ["-NoProfile", "-Command", code], { encoding: "utf8" });
+const powershell = (code) => execFileSync("powershell", ["-NoProfile", "-Command", code], { encoding: "utf8", timeout: 90000 });
 const engines = () => execFileSync("tasklist", ["/FI", "IMAGENAME eq realesrgan-ncnn-vulkan.exe"], { encoding: "utf8" }).includes("realesrgan");
 let failed = 0, app, browser, page;
 
@@ -70,9 +70,11 @@ async function develop(file, mode, key, seconds = 1500) {
   results[key] = p;
 }
 async function bench() { await press("New photo"); await here("Bench"); }
-async function test(name, steps) {
+async function test(name, steps, minutes = 12) {
   const begin = Date.now();
-  try { await steps(); console.log(`ok      ${name} (${((Date.now() - begin) / 1000).toFixed(0)} s)`); }
+  try {
+    let timer;
+    await Promise.race([steps(), new Promise((_, no) => { timer = setTimeout(() => no(new Error(`not finished after ${minutes} minutes`)), minutes * 60000); })]).finally(() => clearTimeout(timer)); console.log(`ok      ${name} (${((Date.now() - begin) / 1000).toFixed(0)} s)`); }
   catch (e) {
     failed++;
     console.log(`FAILED  ${name}: ${String(e.message).split("\n")[0]}`);
