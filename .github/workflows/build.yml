@@ -13,7 +13,7 @@ jobs:
   windows:
     name: Windows app
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -29,6 +29,37 @@ jobs:
         working-directory: ui
       - run: cmake -S windows -B build/windows -A x64
       - run: cmake --build build/windows --config Release --parallel
+      - name: Zip the portable folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out -Force | Out-Null
+          Compress-Archive -Path build/windows/Safelight -DestinationPath out/Safelight-Windows.zip
+          Get-ChildItem build/windows/Safelight -Recurse -File | Select-Object FullName, Length
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: Safelight-Windows, path: out/Safelight-Windows.zip, if-no-files-found: error }
+      - name: Test pictures
+        run: |
+          python -m pip install --quiet numpy pillow
+          python -X utf8 scripts/make_test_pictures.py test-pictures
+      - name: Without a Vulkan driver
+        env: { WITHOUT_VULKAN: 1 }
+        run: |
+          if (Test-Path C:\Windows\System32\vulkan-1.dll) { Write-Host "::notice::this machine has a Vulkan loader; skipped"; exit 0 }
+          node scripts/windows_test.mjs build/windows/Safelight test-pictures windows-output
+        shell: pwsh
+      - name: With a software Vulkan driver
+        shell: pwsh
+        run: |
+          Copy-Item third_party/vulkan-runtime/VulkanRT-X64-1.4.370.0-Components/x64/vulkan-1.dll C:\Windows\System32\ -Force
+          $env:VK_DRIVER_FILES = (Resolve-Path third_party/mesa/x64/lvp_icd.x86_64.json).Path
+          $env:PATH = (Resolve-Path third_party/mesa/x64).Path + ";" + $env:PATH
+          node scripts/windows_test.mjs build/windows/Safelight test-pictures windows-output
+          $code = $LASTEXITCODE
+          python -X utf8 scripts/check_results.py windows-output test-pictures
+          if ($code -ne 0 -or $LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: windows-output, path: windows-output }
 
   android:
     name: Android app

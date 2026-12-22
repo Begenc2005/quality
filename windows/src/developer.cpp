@@ -1,5 +1,7 @@
 #include "developer.h"
 
+#include <objbase.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
