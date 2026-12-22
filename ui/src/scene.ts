@@ -270,7 +270,7 @@ export class Scene {
     const w = this.wide;
     switch (where) {
       case "tray": return { x: TRAY[0], y: FLOAT_Y, z: TRAY[2], w: w ? 3.75 : 2.42, h: w ? 2.62 : 3.3 };
-      case "daylight": return { x: TABLE[0] + (w ? 0.30 : 0), y: 0.012, z: w ? -0.06 : -0.3, w: w ? 4.6 : 2.72, h: w ? 3.6 : 3.7 };
+      case "daylight": return { x: TABLE[0] + (w ? 0.30 : 0), y: 0.012, z: w ? -0.06 : 0.36, w: w ? 4.6 : 2.72, h: w ? 3.6 : 3.5 };
       default: return { x: w ? -0.05 : 0, y: 0.012, z: w ? 0.02 : -1.42, w: w ? 3.5 : 2.62, h: w ? 2.95 : 2.2 };
     }
   }

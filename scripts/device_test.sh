@@ -5,6 +5,7 @@ set -uo pipefail
 apks=$1; out=$2; mkdir -p "$out"; status=0
 adb shell settings put global window_animation_scale 1 >/dev/null
 adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null
+adb shell settings put global hide_error_dialogs 1   # the emulator is slow; its own launcher complains
 adb logcat -G 8M; adb logcat -c
 
 adb install -r -t "$apks/app-debug.apk" || exit 1

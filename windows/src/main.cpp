@@ -283,7 +283,12 @@ void App::createPage() {
     if (FAILED(GetAvailableCoreWebView2BrowserVersionString(nullptr, &version)) || version.view().empty()) { logLine("no WebView2 Runtime"); missingWebView(); return; }
     logLine("WebView2 " + utf8(version.view()));
     auto options = Make<CoreWebView2EnvironmentOptions>();
-    options->put_AdditionalBrowserArguments(L"--autoplay-policy=no-user-gesture-required --disable-features=msSmartScreenProtection,ElasticOverscroll");
+    std::wstring arguments = L"--autoplay-policy=no-user-gesture-required --disable-features=msSmartScreenProtection,ElasticOverscroll";
+    // The automatic tests connect to the page. WebView2 ignores its own variable for this when it runs as administrator.
+    wchar_t extra[1024];
+    const DWORD length = GetEnvironmentVariableW(L"SAFELIGHT_TEST_BROWSER_ARGUMENTS", extra, 1024);
+    if (length > 0 && length < 1024) arguments += L" " + std::wstring(extra, length);
+    options->put_AdditionalBrowserArguments(arguments.c_str());
     const fs::path data = dataFolder() / L"webview";
     const HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, data.c_str(), options.Get(),
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* environment) -> HRESULT {

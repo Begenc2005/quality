@@ -26,7 +26,7 @@ function screenOf(name) {
 }
 async function start(files = [], env = {}) {
   app = spawn(path.join(home, "Safelight.exe"), files, {
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333 --enable-unsafe-swiftshader --ignore-gpu-blocklist --use-fake-device-for-media-stream --use-fake-ui-for-media-stream", ...env },
+    env: { ...process.env, SAFELIGHT_TEST_BROWSER_ARGUMENTS: "--remote-debugging-port=9333 --enable-unsafe-swiftshader --ignore-gpu-blocklist --use-fake-device-for-media-stream --use-fake-ui-for-media-stream", ...env },
   });
   for (let i = 0; ; i++) {
     try { browser = await chromium.connectOverCDP("http://127.0.0.1:9333"); break; }
