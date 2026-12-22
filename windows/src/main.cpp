@@ -280,7 +280,8 @@ void App::missingWebView() {
 
 void App::createPage() {
     Text version;
-    if (FAILED(GetAvailableCoreWebView2BrowserVersionString(nullptr, &version)) || version.view().empty()) { missingWebView(); return; }
+    if (FAILED(GetAvailableCoreWebView2BrowserVersionString(nullptr, &version)) || version.view().empty()) { logLine("no WebView2 Runtime"); missingWebView(); return; }
+    logLine("WebView2 " + utf8(version.view()));
     auto options = Make<CoreWebView2EnvironmentOptions>();
     options->put_AdditionalBrowserArguments(L"--autoplay-policy=no-user-gesture-required --disable-features=msSmartScreenProtection,ElasticOverscroll");
     const fs::path data = dataFolder() / L"webview";

@@ -30,7 +30,7 @@ async function start(files = [], env = {}) {
   });
   for (let i = 0; ; i++) {
     try { browser = await chromium.connectOverCDP("http://127.0.0.1:9333"); break; }
-    catch (e) { if (i > 60 || app.exitCode !== null) throw new Error(`the app did not open its page (exit code ${app.exitCode}): ${e.message.split("\n")[0]}`); await wait(1000); }
+    catch (e) { if (i === 25) screenOf("start-problem"); if (i > 60 || app.exitCode !== null) throw new Error(`the app did not open its page (exit code ${app.exitCode}): ${e.message.split("\n")[0]}`); await wait(1000); }
   }
   for (let i = 0; i < 60 && !(page = browser.contexts()[0].pages().find((p) => p.url().startsWith("https://safelight.example"))); i++) await wait(500);
   page.on("pageerror", (e) => { console.log("page error:", e.message); failed++; });
@@ -54,6 +54,7 @@ async function drop(...names) {
   await page.locator("#t").setInputFiles(names.map((n) => path.join(pictures, n)));
   await page.evaluate(() => { const d = new DataTransfer(); for (const f of document.getElementById("t").files) d.items.add(f); window.dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true })); });
 }
+const saveLog = () => { if (existsSync(path.join(data, "log.txt"))) copyFileSync(path.join(data, "log.txt"), path.join(out, "app-log.txt")); };
 const newest = () => readdirSync(path.join(data, "prints")).map((d) => { const folder = path.join(data, "prints", d); return { folder, ...JSON.parse(readFileSync(path.join(folder, "print.json"), "utf8")) }; }).sort((a, b) => b.created - a.created)[0];
 const results = {};
 async function develop(file, mode, key, seconds = 900) {
@@ -89,7 +90,8 @@ if (process.env.WITHOUT_VULKAN) {
   process.exit(failed ? 1 : 0);
 }
 
-await test("the app starts with a photo from the command line", async () => {
+const must = async (name, steps) => { const before = failed; await test(name, steps); if (failed > before) { spawn("taskkill", ["/F", "/T", "/PID", String(app?.pid)]); await wait(2000); saveLog(); process.exit(1); } };
+await must("the app starts with a photo from the command line", async () => {
   await start([path.join(pictures, "Çiçekli kedi фото №1.png")]);
   await page.waitForSelector("text=Çiçekli kedi фото №1.png", { timeout: 60000 });
   await estimated();
@@ -200,5 +202,5 @@ await test("history survives a restart", async () => {
   await stop();
 });
 writeFileSync(path.join(out, "results.json"), JSON.stringify(results, null, 2));
-if (existsSync(path.join(data, "log.txt"))) copyFileSync(path.join(data, "log.txt"), path.join(out, "app-log.txt"));
+saveLog();
 process.exit(failed ? 1 : 0);
