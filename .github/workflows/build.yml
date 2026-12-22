@@ -1,0 +1,237 @@
+name: Build
+on:
+  push:
+    branches: [main, "build/**"]
+  workflow_dispatch:
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows app
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/.downloads
+          key: components-windows-${{ hashFiles('scripts/components.json') }}
+      - run: python scripts/fetch_components.py engine webview2 libwebp zlib vulkan-runtime mesa-windows
+      - run: npm ci --no-audit --no-fund
+        working-directory: ui
+      - run: npm run build
+        working-directory: ui
+      - run: cmake -S windows -B build/windows -A x64
+      - run: cmake --build build/windows --config Release --parallel
+      - name: Zip the portable folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out -Force | Out-Null
+          Compress-Archive -Path build/windows/Safelight -DestinationPath out/Safelight-Windows.zip
+          Get-ChildItem build/windows/Safelight -Recurse -File | Select-Object FullName, Length
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: Safelight-Windows, path: out/Safelight-Windows.zip, if-no-files-found: error }
+      - name: Test pictures
+        run: |
+          python -m pip install --quiet numpy pillow
+          python -X utf8 scripts/make_test_pictures.py test-pictures
+      - name: WebView2 Runtime
+        shell: pwsh
+        run: |
+          # Hide the runtime for a moment to see the app's message about it.
+          $clients = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients"
+          $states = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\ClientState"
+          $id = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          $had = Test-Path "$clients\$id"
+          foreach ($k in $clients, $states) { if (Test-Path "$k\$id") { Rename-Item "$k\$id" "hidden" } }
+          New-Item -ItemType Directory windows-output -Force | Out-Null
+          $app = Start-Process build/windows/Safelight/Safelight.exe -PassThru
+          Start-Sleep 6
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width,$b.Height
+          [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $i.Save("$PWD/windows-output/no-webview2.png")
+          foreach ($k in $clients, $states) { if (Test-Path "$k\hidden") { Rename-Item "$k\hidden" $id } }
+          if ($app.HasExited) { throw "the app ended without a message" }
+          Get-Content "$env:LOCALAPPDATA/Safelight/log.txt"
+          if (-not (Select-String -Path "$env:LOCALAPPDATA/Safelight/log.txt" -Pattern "no WebView2 Runtime" -Quiet)) { throw "the missing runtime was not noticed" }
+          Stop-Process $app
+          if ($had) { "installed: " + (Get-ItemProperty "$clients\$id").pv; exit 0 }
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "$env:RUNNER_TEMP\webview2.exe"
+          $signature = Get-AuthenticodeSignature "$env:RUNNER_TEMP\webview2.exe"
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "O=Microsoft Corporation") { throw "unexpected signer" }
+          Start-Process "$env:RUNNER_TEMP\webview2.exe" -ArgumentList "/silent","/install" -Wait
+      - name: Without a Vulkan driver
+        env: { WITHOUT_VULKAN: 1 }
+        run: |
+          # Take the Vulkan loader away for a moment, like on a PC with an old graphics driver.
+          $dll = "C:\Windows\System32\vulkan-1.dll"
+          if (Test-Path $dll) { takeown /f $dll | Out-Null; icacls $dll /grant "${env:USERNAME}:F" | Out-Null; Rename-Item $dll vulkan-1.away }
+          node scripts/windows_test.mjs build/windows/Safelight test-pictures windows-output
+          exit $LASTEXITCODE
+        shell: pwsh
+      - name: With a software Vulkan driver
+        shell: pwsh
+        run: |
+          Copy-Item third_party/vulkan-runtime/VulkanRT-X64-1.4.370.0-Components/x64/vulkan-1.dll C:\Windows\System32\ -Force
+          # Registered like a real driver: the loader ignores environment variables when it runs as administrator.
+          New-Item HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Force | Out-Null
+          New-ItemProperty HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Name (Resolve-Path third_party/mesa/x64/lvp_icd.x86_64.json).Path -Value 0 -PropertyType DWord -Force | Out-Null
+          node scripts/windows_test.mjs build/windows/Safelight test-pictures windows-output
+          $code = $LASTEXITCODE
+          python -X utf8 scripts/check_results.py windows-output test-pictures
+          if ($code -ne 0 -or $LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: windows-output, path: windows-output }
+
+  android:
+    name: Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6.5.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/.downloads
+          key: components-android-${{ hashFiles('scripts/components.json') }}
+      - run: python3 scripts/fetch_components.py engine ncnn-android
+      - run: |
+          npm ci --no-audit --no-fund
+          npm run build
+        working-directory: ui
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;3.31.6" > /dev/null
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.SAFELIGHT_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.SAFELIGHT_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.SAFELIGHT_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SAFELIGHT_KEY_PASSWORD }}
+        run: |
+          file="$RUNNER_TEMP/safelight.keystore"
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$file"
+          else
+            echo "::notice::No signing key in the repository secrets. This build gets a temporary key: a later version signed with another key can only be installed after removing this one."
+            PASSWORD=$(openssl rand -hex 24); KEY_PASSWORD=$PASSWORD; ALIAS=safelight
+            echo "::add-mask::$PASSWORD"
+            keytool -genkeypair -keystore "$file" -storetype PKCS12 -storepass "$PASSWORD" -alias "$ALIAS" -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Safelight"
+          fi
+          { echo "SAFELIGHT_KEYSTORE=$file"; echo "SAFELIGHT_KEYSTORE_PASSWORD=$PASSWORD"; echo "SAFELIGHT_KEY_ALIAS=$ALIAS"; echo "SAFELIGHT_KEY_PASSWORD=$KEY_PASSWORD"; } >> "$GITHUB_ENV"
+      - run: ./gradlew assembleRelease assembleDebug assembleDebugAndroidTest --console=plain
+        working-directory: android
+      - name: Collect and check the APK
+        run: |
+          mkdir -p out && cp android/app/build/outputs/apk/release/app-release.apk out/Safelight-Android.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk out/
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose --min-sdk-version 26 out/Safelight-Android.apk
+          "$tools/zipalign" -c -P 16 -v 4 out/Safelight-Android.apk | tail -1
+          python3 scripts/check_pages.py out/Safelight-Android.apk
+          rm -f "$RUNNER_TEMP/safelight.keystore"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: Safelight-Android, path: out/Safelight-Android.apk, if-no-files-found: error }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: android-test-apks, path: out/*.apk, retention-days: 3 }
+
+  android-device:
+    name: Android emulator
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: android-test-apks, path: apks }
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 5120M
+          heap-size: 512M
+          disk-size: 8G
+          emulator-boot-timeout: 900
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: bash scripts/device_test.sh apks device-output
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: android-emulator-output, path: device-output }
+
+  tests:
+    name: Core, engine and interface tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/.downloads
+          key: components-tests-${{ hashFiles('scripts/components.json') }}
+      - run: python3 scripts/fetch_components.py engine ncnn-linux
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq mesa-vulkan-drivers libvulkan1 zlib1g-dev ninja-build
+          pip install --break-system-packages numpy pillow
+      - run: |
+          cmake -S core/tests -B build/core -G Ninja && cmake --build build/core
+          build/core/core_test build/core
+      - name: Engine on the processor and on software Vulkan
+        run: python3 scripts/test_engine.py build/core/engine_tool build/engine-output --gpu
+      - working-directory: ui
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+          npm run build
+          node tests/behaviour.mjs
+          node tests/screens.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-output
+          path: |
+            ui/test-output
+            build/engine-output/*.png
+
+  release:
+    name: Publish the release
+    if: github.ref == 'refs/heads/main'
+    needs: [windows, android, android-device, tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: Safelight-Windows, path: out }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: Safelight-Android, path: out }
+      - name: Create the release once per version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts)
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::notice::v$version is already published. Raise versionName and versionCode to publish a new one."
+            exit 0
+          fi
+          { cat docs/release-notes.md; echo; echo '```'; (cd out && sha256sum Safelight-*); echo '```'; } > notes.md
+          gh release create "v$version" out/Safelight-Windows.zip out/Safelight-Android.apk --target "$GITHUB_SHA" --title "Safelight $version" --notes-file notes.md

@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.22)
+project(safelight CXX)
+set(CMAKE_CXX_STANDARD 20)
+get_filename_component(REPO "${CMAKE_CURRENT_SOURCE_DIR}/../../../../.." ABSOLUTE)
+set(CORE ${REPO}/core)
+set(ncnn_DIR ${REPO}/third_party/ncnn-20261020-android-vulkan/${ANDROID_ABI}/lib/cmake/ncnn)
+find_package(ncnn REQUIRED)
+add_library(safelight SHARED jni.cpp ${CORE}/plan.cpp ${CORE}/pixels.cpp ${CORE}/png_writer.cpp ${CORE}/upscaler.cpp)
+target_include_directories(safelight PRIVATE ${CORE})
+target_compile_options(safelight PRIVATE -O3 -Wall -Wextra)
+# 16 KB memory pages, needed by newer phones.
+target_link_options(safelight PRIVATE -Wl,-z,max-page-size=16384)
+target_link_libraries(safelight PRIVATE ncnn z log android jnigraphics)

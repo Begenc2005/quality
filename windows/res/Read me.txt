@@ -1,0 +1,13 @@
+Safelight 1.0
+
+Start: double-click Safelight.exe. Nothing is installed. Keep the folders "engine",
+"models" and "ui" beside it.
+
+Windows may say "Windows protected your PC", because the program is not signed with a
+paid certificate. Choose "More info", then "Run anyway".
+
+Needs: Windows 10 or 11 (64-bit), a graphics driver with Vulkan (AMD, Intel or NVIDIA
+from about 2016 on) and the Microsoft Edge WebView2 Runtime, which Windows 11 has built in.
+
+Your photos never leave this PC. Finished prints are kept in
+%LOCALAPPDATA%\Safelight. To remove Safelight completely, delete this folder and that one.
