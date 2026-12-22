@@ -1119,13 +1119,19 @@ export class App {
   // ---------------------------------------------------------------- every frame
 
   private bright = false;
+  private drew = false;
+  private lastCall = 0;
   private lastDrawn = 0;
   private lastGate = "";
   private loop = (now: number) => {
     requestAnimationFrame(this.loop);
     const s = this.scene;
+    // The time from a drawn frame to the next call is what that frame has cost.
+    if (this.drew) s.adapt(now - this.lastCall);
+    this.drew = false;
+    this.lastCall = now;
     // While the AI needs the graphics processor, draw only half as often.
-    if (s.busy && s.place === "tray" && now - this.lastDrawn < 30 && s.still) return;
+    if (s.busy && s.place === "tray" && now - this.lastDrawn < Math.max(30, s.pause) && s.still) return;
     const real = (now - this.lastFrame) / 1000, dt = Math.min(real, 0.1);
     this.lastFrame = now;
     if (this.tongsHold) {
@@ -1134,8 +1140,8 @@ export class App {
     }
     const drawn = s.frame(dt, real);
     if (drawn) {
-      if (now - this.lastDrawn < 120) s.adapt(now - this.lastDrawn);
       this.lastDrawn = now;
+      this.drew = true;
     }
     this.layout();
     this.tint();

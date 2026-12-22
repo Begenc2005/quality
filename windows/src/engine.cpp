@@ -70,7 +70,7 @@ DWORD EngineProcess::run(const fs::path& folder, const std::vector<std::wstring>
 
     PROCESS_INFORMATION info{};
     const BOOL made = CreateProcessW(executable().c_str(), command.data(), nullptr, nullptr, TRUE,
-        CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT | BELOW_NORMAL_PRIORITY_CLASS, nullptr, folder.c_str(), &start.StartupInfo, &info);
+        CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT, nullptr, folder.c_str(), &start.StartupInfo, &info);
     const DWORD error = GetLastError();
     DeleteProcThreadAttributeList(start.lpAttributeList);
     if (!made) {
