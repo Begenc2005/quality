@@ -27,7 +27,9 @@ async function open(size, options = {}) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-  await page.addInitScript({ content: `window.mockOptions = ${JSON.stringify({ ...base, ...options })};\n${mock}` });
+  await page.addInitScript({ content: `/* Without a graphics processor the app draws at half resolution. This makes the pictures sharp again. */
+Object.defineProperty(window, "devicePixelRatio", { get: () => 2 });
+window.mockOptions = ${JSON.stringify({ ...base, ...options })};\n${mock}` });
   await page.goto(site.url);
   await page.waitForSelector(".place.here");
   await page.waitForTimeout(1200);
@@ -66,7 +68,7 @@ for (const size of ["desktop", "phone"]) {
     await page.waitForTimeout(4500);
     await shot();
   });
-  await scene(size, "3-tray", { tileDelay: 500, stopAt: 11 }, async (page, shot) => {
+  await scene(size, "3-tray", { tileDelay: 500, stopAt: 12 }, async (page, shot) => {
     await press(page, "Choose a photo");
     await page.waitForTimeout(3000);
     await press(page, "Develop");

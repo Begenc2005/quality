@@ -3,19 +3,19 @@
 <p align="center">An AI photo enhancer for Windows and Android that feels like a darkroom.<br>
 It works completely offline: no server, no account, no ads, no tracking.</p>
 
-![The bench: a sheet of photo paper under a red light](docs/desktop-bench.png)
+![The bench: a sheet of photo paper under a red light](docs/desktop-bench.jpg)
 
 | | |
 | --- | --- |
-| ![A photo develops tile by tile in the tray](docs/desktop-tray.png) | ![The result in daylight, with the original inside a loupe](docs/desktop-daylight.png) |
-| ![Choosing the model and the size](docs/desktop-photo.png) | ![Finished prints on the drying line](docs/desktop-line.png) |
+| ![A photo develops tile by tile in the tray](docs/desktop-tray.jpg) | ![The result in daylight, with the original inside a loupe](docs/desktop-daylight.jpg) |
+| ![Choosing the model and the size](docs/desktop-photo.jpg) | ![Finished prints on the drying line](docs/desktop-line.jpg) |
 
 <p align="center">
-<img src="docs/phone-bench.png" width="19%" alt="Phone: the bench">
-<img src="docs/phone-photo.png" width="19%" alt="Phone: a photo with its controls">
-<img src="docs/phone-tray.png" width="19%" alt="Phone: the tray">
-<img src="docs/phone-daylight.png" width="19%" alt="Phone: the result">
-<img src="docs/phone-line.png" width="19%" alt="Phone: the drying line">
+<img src="docs/phone-bench.jpg" width="19%" alt="Phone: the bench">
+<img src="docs/phone-photo.jpg" width="19%" alt="Phone: a photo with its controls">
+<img src="docs/phone-tray.jpg" width="19%" alt="Phone: the tray">
+<img src="docs/phone-daylight.jpg" width="19%" alt="Phone: the result">
+<img src="docs/phone-line.jpg" width="19%" alt="Phone: the drying line">
 </p>
 
 ## Install
