@@ -111,14 +111,17 @@ await must("the app starts with a photo from the command line", async () => {
   await shot("1-bench");
   screenOf("0-whole-screen");
 });
-await test("Fast: the photo develops tile by tile with the real engine", async () => {
+await must("Fast: the photo develops tile by tile with the real engine", async () => {
   await press("Fast");
   await estimated();
   await press("Develop");
   await here("Developing");
   await wait(2500);
   await shot("2-tray");
-  await here("Result", 900);
+  const busy = () => powershell("Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 Name,PriorityClass,CPU | Format-Table -HideTableHeaders | Out-String").trim().split(/\r?\n/).join(" | ");
+  const watch = setInterval(() => { try { console.log("        still working:", busy()); } catch { /* only information */ } }, 90000);
+  watch.unref();
+  try { await here("Result", 900); } finally { clearInterval(watch); }
   await wait(7000);
   await shot("3-daylight");
   results.fast = newest();

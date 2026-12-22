@@ -1131,7 +1131,7 @@ export class App {
     this.drew = false;
     this.lastCall = now;
     // While the AI needs the graphics processor, draw only half as often.
-    if (s.busy && s.place === "tray" && now - this.lastDrawn < Math.max(30, s.pause) && s.still) return;
+    if (s.busy && s.place === "tray" && now - this.lastDrawn < Math.max(30, s.pause) && (s.still || s.pause > 0)) return;
     const real = (now - this.lastFrame) / 1000, dt = Math.min(real, 0.1);
     this.lastFrame = now;
     if (this.tongsHold) {

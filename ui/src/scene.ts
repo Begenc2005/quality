@@ -143,6 +143,7 @@ export class Scene {
   private best = 0;
   private lastScrollSpeed = 0;
   private lastInput = 0;
+  private software = false;
   pause = 0;                                         // milliseconds to rest between two frames
   private videoTexture: WebGLTexture;
   private sharpTextures: PrintTextures | null = null;
@@ -153,6 +154,8 @@ export class Scene {
     const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, powerPreference: "low-power", desynchronized: false });
     if (!gl) throw new Error("webgl2");
     this.gl = gl;
+    const names = gl.getExtension("WEBGL_debug_renderer_info");
+    this.software = !!names && /swiftshader|llvmpipe|softpipe|basic render/i.test(String(gl.getParameter(names.UNMASKED_RENDERER_WEBGL)));
     const world = (name: string, fragment: string, vertex = worldVert) => new Program(gl, name, vertex, common + fragment);
     this.programs = {
       room: world("room", roomFrag), solid: world("solid", solidFrag), shadow: world("shadow", shadowFrag),
@@ -579,8 +582,9 @@ export class Scene {
     const sorted = [...this.frameTimes].sort((a, b) => a - b), typical = sorted[Math.floor(sorted.length * 0.6)];
     this.frameTimes.length = 0;
     const budget = this.busy ? 40 : 20;
-    // Without a real graphics processor even the lowest quality costs all the power that the AI needs.
-    this.pause = this.level === 3 && typical > budget * 2.5 ? (this.busy ? 400 : 60) : 0;
+    // While the AI works, leave it room: rest as long as a slow frame has taken. Where the page is drawn
+    // by the processor, it would otherwise take all the power that the engine needs.
+    this.pause = !this.busy ? 0 : this.software ? Math.min(typical * 5, 1200) : typical > 34 ? Math.min(typical, 250) : 0;
     if (typical > budget && this.level < 3) {
       // Just raised and already too slow: this is the best this device can do.
       if (this.steady < 0) this.best = this.level + 1;
