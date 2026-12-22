@@ -46,16 +46,17 @@ jobs:
         run: |
           # Hide the runtime for a moment to see the app's message about it.
           $clients = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients"
+          $states = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\ClientState"
           $id = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
           $had = Test-Path "$clients\$id"
-          if ($had) { Rename-Item "$clients\$id" "hidden" }
+          foreach ($k in $clients, $states) { if (Test-Path "$k\$id") { Rename-Item "$k\$id" "hidden" } }
           New-Item -ItemType Directory windows-output -Force | Out-Null
           $app = Start-Process build/windows/Safelight/Safelight.exe -PassThru
           Start-Sleep 6
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width,$b.Height
           [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $i.Save("$PWD/windows-output/no-webview2.png")
-          if ($had) { Rename-Item "$clients\hidden" $id }
+          foreach ($k in $clients, $states) { if (Test-Path "$k\hidden") { Rename-Item "$k\hidden" $id } }
           if ($app.HasExited) { throw "the app ended without a message" }
           Get-Content "$env:LOCALAPPDATA/Safelight/log.txt"
           if (-not (Select-String -Path "$env:LOCALAPPDATA/Safelight/log.txt" -Pattern "no WebView2 Runtime" -Quiet)) { throw "the missing runtime was not noticed" }
