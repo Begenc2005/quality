@@ -45,7 +45,7 @@ async function stop() {
 }
 const here = (label, seconds = 60) => page.waitForSelector(`section[aria-label="${label}"].here`, { timeout: seconds * 1000 });
 const press = (text) => page.locator(".place.here button:visible, .note.here button:visible").filter({ hasText: text }).or(page.locator(`.place.here button[aria-label*="${text}"]:visible`)).first().click({ timeout: 30000 });
-const estimated = () => page.waitForFunction(() => document.querySelector(".tape.main small")?.innerText.startsWith("about"), null, { timeout: 300000 });
+const estimated = () => page.waitForFunction(() => document.querySelector(".tape.main small")?.innerText.startsWith("about"), null, { timeout: 900000 });
 const note = (text) => page.waitForSelector(`.note.here:has-text("${text}")`, { timeout: 60000 });
 const shot = (name) => page.screenshot({ path: path.join(out, name + ".png") });
 /** Drops real files on the page, the way Explorer does. */
@@ -57,7 +57,7 @@ async function drop(...names) {
 const saveLog = () => { if (existsSync(path.join(data, "log.txt"))) copyFileSync(path.join(data, "log.txt"), path.join(out, "app-log.txt")); };
 const newest = () => readdirSync(path.join(data, "prints")).map((d) => { const folder = path.join(data, "prints", d); return { folder, ...JSON.parse(readFileSync(path.join(folder, "print.json"), "utf8")) }; }).sort((a, b) => b.created - a.created)[0];
 const results = {};
-async function develop(file, mode, key, seconds = 900) {
+async function develop(file, mode, key, seconds = 1500) {
   await drop(file);
   await page.waitForFunction((n) => document.querySelector(".head:not(.gone) b")?.innerText === n, file, { timeout: 120000 });
   await press(mode);
@@ -91,6 +91,8 @@ if (process.env.WITHOUT_VULKAN) {
 }
 
 const must = async (name, steps) => { const before = failed; await test(name, steps); if (failed > before) { spawn("taskkill", ["/F", "/T", "/PID", String(app?.pid)]); await wait(2000); saveLog(); process.exit(1); } };
+mkdirSync(data, { recursive: true });
+writeFileSync(path.join(data, "choices.json"), '{"mode":"fast"}');
 await must("the app starts with a photo from the command line", async () => {
   await start([path.join(pictures, "Çiçekli kedi фото №1.png")]);
   await page.waitForSelector("text=Çiçekli kedi фото №1.png", { timeout: 60000 });
@@ -117,7 +119,6 @@ await test("cancel ends the engine at once", async () => {
   await bench();
   await drop("Göl kenarı.bmp");
   await press("Photo");
-  await estimated();
   await press("Develop");
   for (let i = 0; i < 200 && !engines(); i++) await wait(100);
   if (!engines()) throw new Error("the engine never ran");

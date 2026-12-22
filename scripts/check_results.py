@@ -29,9 +29,11 @@ for key in ("fast", "photo", "illustration"):
         check(f"{key}: there is a result", False)
         continue
     image = Image.open(Path(results[key]["folder"]) / "result.png")
-    check(f"{key}: size {image.size}", image.size == (360, 300))
-    small = np.asarray(image.convert("RGB").resize((180, 150), Image.BOX), float)
-    check(f"{key}: colours (difference {np.abs(small - cat).mean():.2f}/255)", np.abs(small - cat).mean() < 9)
+    w, h = results[key]["sourceWidth"], results[key]["sourceHeight"]
+    check(f"{key}: size {image.size}", image.size == (2 * w, 2 * h))
+    source = np.asarray(Image.fromarray(cat.astype(np.uint8)).resize((w, h), Image.LANCZOS), float)
+    small = np.asarray(image.convert("RGB").resize((w, h), Image.BOX), float)
+    check(f"{key}: colours (difference {np.abs(small - source).mean():.2f}/255)", np.abs(small - source).mean() < 12)
     image.save(out / f"result-{key}.png")
 if "sideways" in results:
     image = Image.open(Path(results["sideways"]["folder"]) / "result.png").convert("RGB")

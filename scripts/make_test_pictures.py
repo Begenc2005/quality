@@ -11,8 +11,9 @@ out.mkdir(parents=True, exist_ok=True)
 cat = Image.open(Path(__file__).parent / "fixtures/cat.png").convert("RGB")
 small = cat.crop((60, 0, 420, 300)).resize((180, 150), Image.LANCZOS)
 small.save(out / "Çiçekli kedi фото №1.png")
-small.save(out / "cat two.webp", lossless=True)
-small.save(out / "Göl kenarı.bmp")
+tiny = small.resize((96, 80), Image.LANCZOS)         # software Vulkan is very slow with the large models
+tiny.save(out / "cat two.webp", lossless=True)
+tiny.save(out / "Göl kenarı.bmp")
 
 # Upright: red top left, yellow bottom right on blue. Stored sideways, as phones do.
 up = Image.new("RGB", (120, 180), (40, 90, 200))
