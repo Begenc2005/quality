@@ -25,7 +25,9 @@
     return URL.createObjectURL(await c.convertToBlob());
   };
   const running = new Set();
+  let queue = new Promise((r) => setTimeout(r, 0));   // one photo after another, like the real apps
   async function work(id, source) {
+    if (!running.has(id)) return;
     const total = options.columns * options.rows;
     window.mockEmit("progress", { job: id, phase: "preparing", percent: 0, done: 0, total: 0, secondsLeft: -1 });
     await new Promise((r) => setTimeout(r, 300));
@@ -55,7 +57,7 @@
       const w = options.large ? 4032 : 451, h = options.large ? 2682 : 300, less = options.large && limit > 0;
       return { seconds: less ? 176 : options.large ? 2460 : 42, fullSeconds: options.large ? 2460 : 42, aiWidth: less ? 1250 : w, aiHeight: less ? 831 : h, outWidth: w * scale, outHeight: h * scale, aiReduced: less, outputReduced: false, onProcessor: false };
     },
-    enhance: ({ id }) => { const name = "j" + ++job; running.add(name); setTimeout(() => work(name, (options.pick ?? [cat]).find((s) => s.id === id) ?? cat), 0); return { job: name }; },
+    enhance: ({ id }) => { const name = "j" + ++job; running.add(name); queue = queue.then(() => work(name, (options.pick ?? [cat]).find((s) => s.id === id) ?? cat)); return { job: name }; },
     cancel: ({ job: id }) => { running.delete(id); return null; },
     save: () => ({ saved: true, where: "Pictures\\Kedi fotoğrafı (Safelight).png" }),
     region: ({ which }) => ({ url: which === "before" ? "/fixtures/cat.jpg" : "/fixtures/cat-4x.jpg" }),

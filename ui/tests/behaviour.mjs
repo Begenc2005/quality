@@ -9,9 +9,11 @@ const executablePath = process.env.CHROME_PATH ?? ["/opt/pw-browsers/chromium", 
 const site = await serve();
 const browser = await chromium.launch({ executablePath, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const cat = (id) => ({ id, name: `Photo ${id}.jpg`, width: 451, height: 300, hasAlpha: false, preview: "/fixtures/cat.jpg" });
+const only = process.argv[2];
 let failed = 0;
 
 async function test(name, options, steps) {
+  if (only && !name.includes(only)) return;
   const context = await browser.newContext({ viewport: { width: 640, height: 420 }, reducedMotion: "reduce", permissions: ["camera"] });
   const page = await context.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -36,7 +38,7 @@ async function test(name, options, steps) {
     console.log(`ok      ${name}`);
   } catch (e) {
     failed++;
-    console.log(`FAILED  ${name}: ${String(e.message).split("\n")[0]}`);
+    console.log(`FAILED  ${name}: ${String(e.message).split("\n")[0]}\n        page: ${(await page.locator(".place.here").innerText().catch(() => "?")).replace(/\n/g, " / ").slice(0, 200)}`);
   }
   await context.close();
 }
