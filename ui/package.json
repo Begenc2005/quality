@@ -1,0 +1,19 @@
+{
+  "name": "safelight-ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/unit/",
+    "screens": "node tests/screens.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/martian-mono": "5.3.1",
+    "@fontsource/gloock": "5.3.1",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2"
+  }
+}

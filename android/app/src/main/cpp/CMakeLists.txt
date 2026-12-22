@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(safelight CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(REPO ${CMAKE_CURRENT_SOURCE_DIR}/../../../../..)
+set(ncnn_DIR ${REPO}/third_party/ncnn-20261020-android-vulkan/${ANDROID_ABI}/lib/cmake/ncnn)
+find_package(ncnn REQUIRED)
+add_library(safelight SHARED jni.cpp)
+target_link_libraries(safelight PRIVATE ncnn log)

@@ -1,0 +1,75 @@
+{
+  "engine": {
+    "about": "Real-ESRGAN ncnn Vulkan engine for Windows, and the model files used by both apps",
+    "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip",
+    "size": 45474481,
+    "sha256": "abc02804e17982a3be33675e4d471e91ea374e65b70167abc09e31acb412802d",
+    "extract": [
+      ["realesrgan-ncnn-vulkan.exe", "third_party/engine/realesrgan-ncnn-vulkan.exe"],
+      ["vcomp140.dll", "third_party/engine/vcomp140.dll"],
+      ["input.jpg", "third_party/engine/input.jpg"],
+      ["models/realesrgan-x4plus.param", "models/realesrgan-x4plus.param"],
+      ["models/realesrgan-x4plus.bin", "models/realesrgan-x4plus.bin"],
+      ["models/realesrgan-x4plus-anime.param", "models/realesrgan-x4plus-anime.param"],
+      ["models/realesrgan-x4plus-anime.bin", "models/realesrgan-x4plus-anime.bin"],
+      ["models/realesr-animevideov3-x4.param", "models/realesr-animevideov3-x4.param"],
+      ["models/realesr-animevideov3-x4.bin", "models/realesr-animevideov3-x4.bin"]
+    ]
+  },
+  "ncnn-android": {
+    "about": "ncnn inference library with Vulkan, for the Android app",
+    "url": "https://github.com/Tencent/ncnn/releases/download/20261020/ncnn-20261020-android-vulkan.zip",
+    "size": 40701701,
+    "sha256": "6e0c5f9b397faf32b923de2ef6210af9bf375851869dceff06a8005331981086",
+    "extractAll": "third_party",
+    "marker": "third_party/ncnn-20261020-android-vulkan/arm64-v8a/lib/libncnn.a"
+  },
+  "ncnn-linux": {
+    "about": "The same ncnn version for Linux. Used only to test the Android engine code",
+    "url": "https://github.com/Tencent/ncnn/releases/download/20261020/ncnn-20261020-ubuntu-2404.zip",
+    "size": 81246922,
+    "sha256": "d3b2dcc98f454424911c2bfe3589c0431f07591b7b2d193f18911be6b1ffc28c",
+    "extractAll": "third_party",
+    "marker": "third_party/ncnn-20261020-ubuntu-2404/lib/libncnn.a"
+  },
+  "webview2": {
+    "about": "Microsoft Edge WebView2 SDK, for the Windows app",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4402.50/microsoft.web.webview2.1.0.4402.50.nupkg",
+    "size": 9837338,
+    "sha256": "ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b",
+    "extractAll": "third_party/webview2",
+    "marker": "third_party/webview2/build/native/include/WebView2.h"
+  },
+  "libwebp": {
+    "about": "WebP reading and writing in the Windows app (Windows itself cannot write WebP)",
+    "url": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz",
+    "size": 4296070,
+    "sha256": "e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564",
+    "extractAll": "third_party",
+    "marker": "third_party/libwebp-1.6.0/CMakeLists.txt"
+  },
+  "zlib": {
+    "about": "Compression for the PNG writer in the Windows app",
+    "url": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz",
+    "size": 1502830,
+    "sha256": "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16",
+    "extractAll": "third_party",
+    "marker": "third_party/zlib-1.3.2/zlib.h"
+  },
+  "vulkan-runtime": {
+    "about": "Vulkan loader. Test only: cloud machines have no graphics driver. Not shipped",
+    "url": "https://sdk.lunarg.com/sdk/download/1.4.370.0/windows/vulkan-runtime-components.zip",
+    "size": 18495760,
+    "sha256": "c6da9e9a9cd77302e93fa4d1c5e1bbe7587abad80108d5dbebebe0d9ee9dd82f",
+    "extractAll": "third_party/vulkan-runtime",
+    "marker": "third_party/vulkan-runtime/VulkanRT-X64-1.4.370.0-Components/x64/vulkan-1.dll"
+  },
+  "mesa-windows": {
+    "about": "Mesa lavapipe software Vulkan driver. Test only: cloud machines have no GPU. Not shipped",
+    "url": "https://github.com/pal1000/mesa-dist-win/releases/download/26.3.2/mesa3d-26.3.2-release-msvc.7z",
+    "size": 66302820,
+    "sha256": "c84f03ab5732298821e9d72c9d459f5301a1f1a98ce9a195f0e5fabfc8056d08",
+    "extractAll": "third_party/mesa",
+    "marker": "third_party/mesa/x64"
+  }
+}
