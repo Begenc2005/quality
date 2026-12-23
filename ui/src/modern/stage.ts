@@ -50,7 +50,7 @@ export class Stage {
   onSlow: ((milliseconds: number) => void) | null = null;
   private times: number[] = [];
 
-  constructor(readonly canvas: HTMLCanvasElement) { this.g = canvas.getContext("2d")!; }
+  constructor(readonly canvas: HTMLCanvasElement) { this.g = canvas.getContext("2d", { willReadFrequently: ((window as any).__skip ?? "").includes("p") })!; }
 
   resize(w: number, h: number) {
     this.W = w;

@@ -34,8 +34,9 @@ function ridge(seed: number) {
 export function scenery(width: number, height: number, dark: boolean): Scenery {
   const P = dark ? DUSK : MORNING, zoom = Math.min(1.5, devicePixelRatio || 1, 2200 / Math.max(width, height));
   const W = Math.round(width * zoom), H = Math.round(height * zoom), u = Math.min(H, W * 0.9) / 900;   // u: one design pixel
-  const make = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")!] as const; };
+  const make = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", { willReadFrequently: ((window as any).__skip ?? "").includes("w") })!] as const; };
   const [sharp, g] = make(W, H);
+  if (((window as any).__skip ?? "").includes("v")) return { sharp, soft: make(60, 60)[0] };
   const tall = H > W;
   const shore = Math.round(H * (tall ? 0.5 : 0.555)), sunX = W * 0.64;
 

@@ -148,7 +148,9 @@ jobs:
   android-device:
     name: Android emulator ${{ matrix.skip }}
     needs: android
-    strategy: { fail-fast: false, matrix: { skip: ["none", "f", "b", "s", "a", "m", "c", "r", "t", "fsa"] } }
+    permissions: { actions: read, contents: read }
+    env: { GH_TOKEN: "${{ github.token }}" }
+    strategy: { fail-fast: false, matrix: { skip: ["old", "dark", "x", "v", "vfs", "w", "p", "wp", "vs", "wpf"] } }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
