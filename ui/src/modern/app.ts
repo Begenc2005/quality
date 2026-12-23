@@ -158,11 +158,11 @@ export class ModernApp {
         el("div", { class: "row" }, el("button", { class: "main", onclick: call(() => this.pick()) }, "Choose a photo"),
           this.device.hasCamera && el("button", { class: "plain", onclick: call(() => this.openCamera()) }, icon("camera"), "Camera"))));
 
-    place("editor", keep("editorSheet", el("div", { class: "panel sheet" },
+    place("editor", keep("editorSheet", el("div", { class: "panel sheet" }, el("div", { class: "body" },
       keep("editorHead", el("div", { class: "head" })),
       el("div", { class: "group" }, el("h2", {}, "Kind of picture"), this.modes.node, keep("modeAbout", el("output", { class: "under slim" }))),
       el("div", { class: "group" }, el("h2", {}, "Size"), this.scales.node, keep("sizeWords", el("output", { class: "under" }))),
-      keep("remarks", el("div", { class: "remarks" })),
+      keep("remarks", el("div", { class: "remarks" }))),
       keep("enhance", el("button", { class: "main", onclick: call(() => this.enhance()) }, "Enhance", keep("cost", el("small", {})))))));
 
     place("running", keep("running", el("div", { class: "running" },
@@ -174,10 +174,10 @@ export class ModernApp {
     place("result",
       keep("divider", el("div", { class: "divider", role: "slider", tabindex: 0, "aria-label": "Compare original and enhanced", "aria-valuemin": 0, "aria-valuemax": 100 }, el("span", {}, icon("grips")))),
       keep("tagBefore", el("div", { class: "tag" }, "Original")), keep("tagAfter", el("div", { class: "tag" }, "Enhanced")),
-      keep("resultSheet", el("div", { class: "panel sheet" },
+      keep("resultSheet", el("div", { class: "panel sheet" }, el("div", { class: "body" },
         keep("resultHead", el("div", { class: "head" })),
         el("div", { class: "group" }, el("h2", {}, "File type"), this.formats.node),
-        keep("quality", el("div", { class: "quality" }, el("label", {}, "Quality", keep("qualityInput", el("input", { type: "range", min: 50, max: 100, oninput: (e) => this.setQuality(Number((e.target as HTMLInputElement).value)) })), keep("qualityValue", el("output", {}))))),
+        keep("quality", el("div", { class: "quality" }, el("label", {}, "Quality", keep("qualityInput", el("input", { type: "range", min: 50, max: 100, oninput: (e) => this.setQuality(Number((e.target as HTMLInputElement).value)) })), keep("qualityValue", el("output", {})))))),
         el("div", { class: "row" }, keep("save", el("button", { class: "main", onclick: call(() => this.save()) }, "Save")),
           this.device.canShare && el("button", { class: "round", "aria-label": "Share", title: "Share", onclick: call(() => this.share()) }, icon("share")),
           el("button", { class: "round", "aria-label": "Delete", title: "Delete", onclick: call(() => this.remove()) }, icon("bin"))),
@@ -204,6 +204,7 @@ export class ModernApp {
 
     document.body.append(...Object.values(this.places), keep("brackets", el("div", { class: "brackets" })), bar, u.menu, el("div", { class: "shade", onclick: () => this.menu(false) }),
       keep("note", el("div", { class: "panel note", role: "status" })), keep("flashing", el("div", { class: "flashing" })));
+    for (const b of document.querySelectorAll<HTMLElement>(".body")) b.addEventListener("scroll", () => b.classList.toggle("more", b.scrollHeight - b.scrollTop > b.clientHeight + 4), { passive: true });
     if (touch) this.root.classList.add("touch");
     this.modes.set(this.mode); this.scales.set(this.scale); this.formats.set(this.format); this.tabs.set("home"); this.looks.set(this.theme);
     this.setSound(this.sounds.on, true);
@@ -231,6 +232,7 @@ export class ModernApp {
   private aim(now = false) {
     const st = this.stage, room = this.room(), photo = st.photo;
     if (this.place === "library") return;
+    for (const b of document.querySelectorAll<HTMLElement>(".body")) b.classList.toggle("more", b.scrollHeight - b.scrollTop > b.clientHeight + 4);
     if (this.place === "home") st.move(room, 30, now);
     else if (this.place === "camera") st.move(fit(room, this.cameraAspect), 28, now);
     else if (photo) this.applyZoom(now);

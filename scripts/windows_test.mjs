@@ -35,7 +35,7 @@ async function start(files = [], env = {}) {
   }
   for (let i = 0; i < 60 && !(page = browser.contexts()[0].pages().find((p) => p.url().startsWith("https://safelight.example"))); i++) await wait(500);
   page.on("pageerror", (e) => { console.log("page error:", e.message); failed++; });
-  await here("Start");
+  await here(files.length ? "Photo" : "Start");
 }
 async function stop() {
   await browser.close().catch(() => undefined);

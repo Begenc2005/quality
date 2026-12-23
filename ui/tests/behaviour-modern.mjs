@@ -197,7 +197,7 @@ await test("light, dark and the darkroom, and back again", {}, async (t) => {
   t.equal("the theme was kept", await theme(), "light");
 });
 await test("no licences page in the interface", {}, async (t) => { await t.press("Appearance"); t.equal("text", /licen[cs]e/i.test(await t.page.evaluate(() => document.body.innerText)), false); });
-for (const viewport of [{ width: 360, height: 640 }, { width: 385, height: 860 }, { width: 860, height: 385 }, { width: 1000, height: 700 }])
+for (const viewport of [{ width: 360, height: 640 }, { width: 385, height: 860 }, { width: 860, height: 385 }, { width: 1008, height: 681 }, { width: 1366, height: 640 }])
   await test(`everything fits and can be touched at ${viewport.width} x ${viewport.height}`, { platform: "android", large: true, reduced: true }, async (t) => {
     for (const step of [null, "Choose a photo", "Enhance"]) {
       if (step === "Enhance") await t.enhance(); else if (step) await t.press(step);
@@ -209,7 +209,9 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 385, height: 860 }
         for (const b of buttons) {
           const r = b.getBoundingClientRect(), name = b.textContent || b.getAttribute("aria-label");
           if (r.width < 44 || r.height < 44) wrong.push("small: " + name);
-          if (b.closest(".sheet") && b.closest(".sheet").scrollHeight > b.closest(".sheet").clientHeight + 1) b.scrollIntoView({ block: "center" });
+          const body = b.closest(".body");               // options may scroll, but the buttons below them must always be in view
+          if (body && body.scrollHeight > body.clientHeight + 1) b.scrollIntoView({ block: "center" });
+          else if (r.top < 0 || r.bottom > innerHeight) wrong.push("outside: " + name);
           const q = b.getBoundingClientRect(), top = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
           if (top !== b && !b.contains(top) && !b.classList.contains("whole")) wrong.push("covered: " + name);
         }

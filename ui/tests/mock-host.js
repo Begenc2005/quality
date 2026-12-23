@@ -65,7 +65,7 @@
     enhance: ({ id }) => { const name = "j" + ++job; running.add(name); queue = queue.then(() => work(name, (options.pick ?? [cat]).find((s) => s.id === id) ?? cat)); return { job: name }; },
     cancel: ({ job: id }) => { running.delete(id); return null; },
     save: () => ({ saved: true, where: "Pictures\\Kedi fotoğrafı (Safelight).png" }),
-    region: ({ which }) => ({ url: which === "before" ? "/fixtures/cat.jpg" : "/fixtures/cat-4x.jpg" }),
+    region: async ({ id, which, x, y, w, h }) => { const i = history.find((k) => k.id === id); return { url: await cut(which === "before" ? i.before : i.after, x, y, w, h) }; },
     listHistory: () => ({ items: history }),
     deleteHistory: ({ id }) => { deleted.set(id, history.find((h) => h.id === id)); history = history.filter((h) => h.id !== id); return null; },
     restoreHistory: ({ id }) => deleted.get(id),
