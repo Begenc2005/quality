@@ -145,7 +145,7 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 24px; heigh
 /* ---- library */
 [aria-label="Library"].place { z-index: 0; }
 .shelf { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; padding: calc(var(--top) + 84px) max(24px, calc(50vw - 640px)) calc(var(--bottom) + 40px); scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(transparent calc(var(--top) + 30px), #000 calc(var(--top) + 84px)); }
+  -webkit-mask-image: linear-gradient(transparent calc(var(--top) + 54px), #000 calc(var(--top) + 82px)); }
 .shelf h1 { font-size: clamp(30px, 3.6vw, 44px); font-weight: 600; letter-spacing: -.035em; line-height: 1.1; }
 .shelf > p { color: var(--quiet); margin: 4px 0 26px; }
 .prints { display: flex; flex-wrap: wrap; gap: 22px 14px; }

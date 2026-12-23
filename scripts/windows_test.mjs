@@ -137,6 +137,7 @@ await test("Illustration: the third model gives a result, from WebP without a fi
 await test("cancel ends the engine at once", async () => {
   await bench();
   await drop("Göl kenarı.bmp");
+  await here("Photo");
   await press("Photo");
   await enhance();
   for (let i = 0; i < 200 && !engines(); i++) await wait(100);
