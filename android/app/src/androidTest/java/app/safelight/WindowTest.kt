@@ -107,6 +107,10 @@ class WindowTest {
             s.until("the camera", 60, "$here=='Camera'&&!document.querySelector('.shoot').disabled")
             Thread.sleep(6000)
             shot("6-camera")
+            s.onActivity { a ->
+                val root = a.web.parent as android.view.ViewGroup
+                assertTrue("the camera must lie behind the page", root.childCount > 1 && root.indexOfChild(a.web) == root.childCount - 1)
+            }
             s.js("document.querySelector('.shoot').click()")
             s.until("the work", 90, "['Enhancing','Result'].includes($here)")
             s.until("the result", 900, "$here=='Result'")

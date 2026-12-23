@@ -73,7 +73,7 @@ interface Methods {
   deleteHistory: { params: { id: string }; result: null };
   restoreHistory: { params: { id: string }; result: HistoryItem };
   openCamera: { params: { front: boolean }; result: CameraState };
-  cameraFrame: { params: { x: number; y: number; w: number; h: number; view?: number }; result: null };
+  cameraFrame: { params: { x: number; y: number; w: number; h: number; view?: number; radius?: number }; result: null };
   capture: { params: { flash: boolean }; result: SourceImage };
   closeCamera: { params: Record<string, never>; result: null };
   /** The room is bright or dark now: the system's own bars follow. */

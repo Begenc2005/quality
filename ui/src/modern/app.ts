@@ -869,7 +869,7 @@ export class ModernApp {
   private lastHole = "";
   private reportCamera(f: Rect) {
     const r = { x: Math.floor(f.x), y: Math.floor(f.y), w: Math.ceil(f.w), h: Math.ceil(f.h) }, key = Object.values(r).join();
-    if (key !== this.lastHole) { this.lastHole = key; void this.bridge.call("cameraFrame", { ...r, view: innerWidth }).catch(() => undefined); }
+    if (key !== this.lastHole) { this.lastHole = key; void this.bridge.call("cameraFrame", { ...r, view: innerWidth, radius: 28 }).catch(() => undefined); }
   }
 
   // ---------------------------------------------------------------- input

@@ -4,6 +4,7 @@
 - Remarks about large photos no longer lie under the dial and the Develop button.
 - "Use every pixel (4 h 30 min)" promised more than fits into the memory. The button now says *More detail* with the time it really takes.
 - "4× larger" is no longer shown when the device can only hold 2×.
+- Android: the camera picture lay on top of the interface instead of behind it, and hid its opening animation.
 - The licences page is gone from the interface.
 
 **Windows 10 and 11:** download `Safelight.exe` and double-click it. It is one file, there is nothing to unzip. If Windows says that it protected your PC, choose *More info*, then *Run anyway*: the program has no paid signature. To update, replace the old file.
