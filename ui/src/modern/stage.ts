@@ -197,7 +197,7 @@ export class Stage {
       g.fill();
       return;
     }
-    if (alpha <= 0.002) return;
+    if (alpha <= 0.002 || ((window as any).__skip ?? "").includes("s")) return;
     g.imageSmoothingQuality = still ? "high" : "medium";
     const photo = this.photo, scene = clamp(this.scenery.value, 0, 1);
 
@@ -209,7 +209,7 @@ export class Stage {
     }
     g.save();
     this.path(f, radius);
-    g.clip();
+    if (!((window as any).__skip ?? "").includes("c")) g.clip();
     g.globalAlpha = alpha;
     if (photo && scene < 1) {
       const old = this.previous, fresh = clamp(this.fresh.value, 0, 1);

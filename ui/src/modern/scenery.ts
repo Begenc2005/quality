@@ -126,7 +126,7 @@ export function scenery(width: number, height: number, dark: boolean): Scenery {
 
   // Out of focus: the land melts, and each light opens into a disc.
   const sw = Math.min(W, 900), sh = Math.round((sw * H) / W), [soft, s] = make(sw, sh), wide = sh * 0.02;
-  s.filter = `blur(${wide}px)`;
+  if (!((window as any).__skip ?? "").includes("b")) s.filter = `blur(${wide}px)`;
   s.drawImage(sharp, -wide * 2, -wide * 2, sw + wide * 4, sh + wide * 4);
   s.filter = "none";
   s.globalCompositeOperation = "screen";
@@ -158,6 +158,7 @@ export function scenery(width: number, height: number, dark: boolean): Scenery {
 
 /** A trace of noise, so that soft gradients show no steps. */
 export function grain(canvas: HTMLCanvasElement, seed = 5): HTMLCanvasElement {
+  if (((window as any).__skip ?? "").includes("r")) return canvas;
   const g = canvas.getContext("2d")!, r = random(seed), d = g.getImageData(0, 0, canvas.width, canvas.height), p = d.data;
   for (let i = 0; i < p.length; i += 4) { const n = (r() - 0.5) * 5; p[i] += n; p[i + 1] += n; p[i + 2] += n; }
   g.putImageData(d, 0, 0);

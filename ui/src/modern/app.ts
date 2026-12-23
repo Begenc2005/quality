@@ -298,6 +298,7 @@ export class ModernApp {
 
   private breathe(canvas: HTMLCanvasElement) {
     if (this.air.lastElementChild === canvas) return;
+    if (((window as any).__skip ?? "").includes("a")) return;
     const old = ([...this.air.children] as HTMLElement[]).filter((c) => c !== canvas);
     this.air.append(canvas);
     if (!old.length) return;
