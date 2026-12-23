@@ -83,6 +83,7 @@ interface Methods {
   setPreference: { params: { key: string; value: string }; result: null };
 }
 interface Events {
+  /** `percent` is the finished share of the tiles, so that it agrees with what the tray shows. */
   progress: { job: string; phase: "preparing" | "developing" | "finishing"; percent: number; done: number; total: number; secondsLeft: number };
   /** One finished tile. Its place is given as fractions of the picture. */
   tile: { job: string; index: number; columns: number; rows: number; x: number; y: number; w: number; h: number; url: string };

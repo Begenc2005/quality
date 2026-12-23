@@ -167,7 +167,7 @@ class Developer(private val context: Context, private val prints: Prints) {
                         val left = if (done > 1) (now - first) / 1000.0 / index * (total - done) else expected - (now - engineStart) / 1000.0
                         emit("tile", JSONObject().put("job", job.id).put("index", index).put("columns", columns).put("rows", rows)
                             .put("x", x.toDouble() / aiW).put("y", y.toDouble() / aiH).put("w", w.toDouble() / aiW).put("h", h.toDouble() / aiH).put("url", "/media/bench/${job.source.id}/tiles/${File(file).name}"))
-                        progress("developing", 96.0 * done / total, done, total, max(0.0, left) + 1)
+                        progress("developing", 100.0 * done / total, done, total, max(0.0, left) + 1)
                         if (done == total && total > 1 && Native.usedGpu(handle) == (gpuTile > 0)) learn(job.mode, (now - first) / 1000.0, p[8] / 1e6 * (total - 1) / total)
                     }
                 })
@@ -177,7 +177,7 @@ class Developer(private val context: Context, private val prints: Prints) {
                 2 -> throw Trouble("engine_missing")
                 3 -> throw Trouble("out_of_memory")
             }
-            progress("finishing", 97.0, 0, 0, 1.0)
+            progress("finishing", 100.0, 0, 0, 1.0)
             folder.mkdirs()
             val file = File(folder, "result.png")
             write(job, handle, file, outW, outH, reduced)

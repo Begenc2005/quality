@@ -295,7 +295,7 @@ Json Developer::develop(Job& job) {
         const double left = done > 1 ? (now - firstDone) / (done - 1) * (total - done) : p.seconds - now;
         emit_("tile", Json::Object{{"job", job.id}, {"index", i}, {"columns", columns}, {"rows", rows}, {"x", double(rect.x) / W}, {"y", double(rect.y) / H},
                                    {"w", double(rect.w) / W}, {"h", double(rect.h) / H}, {"url", "/media/bench/" + s.id + "/tiles/" + utf8(shown.filename().wstring())}});
-        progress("developing", 96.0 * done / total, done, total, std::max(0.0, left) + 1);
+        progress("developing", 100.0 * done / total, done, total, std::max(0.0, left) + 1);
     };
 
     // The engine splits the files again when `tile` is smaller than they are, so a lack of
@@ -315,7 +315,7 @@ Json Developer::develop(Job& job) {
         remember(job.mode, speed);
     }
 
-    progress("finishing", 97, 0, 0, 1);
+    progress("finishing", 100, 0, 0, 1);
     const std::string id = newId("p");
     const fs::path folder = prints_.line / wide(id);
     fs::create_directories(folder, e);

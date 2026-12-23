@@ -38,6 +38,8 @@
       window.mockEmit("progress", { job: id, phase: "developing", percent: ((i + 1) / total) * 100, done: i + 1, total, secondsLeft: (total - i - 1) * 4 });
       await new Promise((r2) => setTimeout(r2, options.tileDelay));
     }
+    window.mockEmit("progress", { job: id, phase: "finishing", percent: 100, done: 0, total: 0, secondsLeft: 1 });
+    if (options.hold) return;
     running.delete(id);
     if (options.fail) { window.mockEmit("failed", { job: id, code: options.fail }); return; }
     const item = { ...print("n" + id, source.name, "cat.jpg", 451, 300, 0), after: "/fixtures/cat-4x.jpg", width: 1804, height: 1200, thumb: "/fixtures/cat.jpg" };

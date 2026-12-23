@@ -25,24 +25,33 @@ float ripple(vec2 uv) {
   return texture(uWaves, uv).r + tiny * 0.010 * uSlosh;
 }
 
+// What looks developed is what the engine has really finished: the edge runs along the border of the
+// finished tiles, and its soft waves reach as far into them as out of them.
 float developed(vec2 uv, out float front) {
-  vec2 g = uv * uGrid, cell = floor(g);
-  float wobble = texture(uNoise, uv * 1.3).r * 0.6 + texture(uNoise, uv * 5.0).g * 0.4;
-  float amount = 0.0;
-  front = 0.0;
+  vec2 g = uv * uGrid, cell = min(floor(g), uGrid - 1.0);
+  float wobble = texture(uNoise, uv * 1.3).r * 0.6 + texture(uNoise, uv * 5.0).g * 0.4 - 0.5;
+  // Distance to the nearest tile that is settled, not settled, started and not started.
+  float settled = 1.0, unsettled = 1.0, started = 1.0, waiting = 1.0, spread = 0.0, glow = 0.0;
   for (int y = -1; y <= 1; y++)
     for (int x = -1; x <= 1; x++) {
       vec2 k = cell + vec2(x, y);
       if (k.x < 0.0 || k.y < 0.0 || k.x >= uGrid.x || k.y >= uGrid.y) continue;
       float t = texelFetch(uTiles, ivec2(k), 0).r;
-      if (t <= 0.0) continue;
       vec2 d = abs(g - k - 0.5);
-      float far = mix(length(d), max(d.x, d.y), 0.55) + (wobble - 0.5) * 0.3;
-      float a = 1.0 - smoothstep(t * 1.12 - 0.24, t * 1.12, far);
-      amount = max(amount, a);
-      front = max(front, (1.0 - abs(a * 2.0 - 1.0)) * (1.0 - smoothstep(0.75, 1.0, t)));
+      float away = length(max(d - 0.5, 0.0));
+      if (t >= 1.0) settled = min(settled, away); else unsettled = min(unsettled, away);
+      if (t > 0.0) started = min(started, away); else waiting = min(waiting, away);
+      if (t <= 0.0 || t >= 1.0) continue;
+      // A new tile spreads from its middle.
+      float far = mix(length(d), max(d.x, d.y), 0.55) + wobble * 0.3;
+      float a = 1.0 - smoothstep(t * 1.3 - 0.3, t * 1.3, far);
+      spread = max(spread, a);
+      glow = max(glow, (1.0 - abs(a * 2.0 - 1.0)) * (1.0 - smoothstep(0.75, 1.0, t)));
     }
-  return amount;
+  float before = smoothstep(-0.09, 0.09, unsettled - settled + wobble * 0.3);
+  float now = smoothstep(-0.09, 0.09, waiting - started + wobble * 0.3);
+  front = glow * now;
+  return max(before, now * spread);
 }
 
 void main() {
