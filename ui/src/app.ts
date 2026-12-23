@@ -108,9 +108,10 @@ export class App {
       if (at < 0 || at !== this.current) return;
       const left = p.phase === "preparing" ? "Getting ready" : p.phase === "finishing" ? "Finishing" : p.secondsLeft < 0 ? "Developing" : p.secondsLeft < 8 ? "Almost done" : `${duration(p.secondsLeft)} left`;
       this.ui.timeLeft.textContent = left;
-      const percent = Math.floor(p.percent);
+      const percent = Math.floor(p.percent + 1e-6);
       this.ui.progress.setAttribute("aria-valuenow", String(percent));
-      this.ui.progress.textContent = p.total ? `${percent}%  ·  tile ${Math.min(p.done + 1, p.total)} of ${p.total}` : `${percent}%`;
+      // The same share of the photo that looks developed in the tray.
+      this.ui.progress.textContent = p.total ? `${percent}%  ·  ${p.done} of ${p.total} tiles done` : p.phase === "finishing" ? `${percent}%  ·  making the print` : `${percent}%`;
     });
     b.on("finished", ({ job, item }) => void this.finished(job, item));
     b.on("failed", ({ job, code }) => this.failed(job, code));

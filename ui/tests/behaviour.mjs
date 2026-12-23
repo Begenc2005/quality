@@ -58,6 +58,17 @@ await test("choose, develop, save as JPG", {}, async (t) => {
   t.equal("save", (await t.calls("save"))[0], { id: "nj1", format: "jpg", quality: 80 });
   t.equal("remembered", (await t.calls("setPreference")).some((p) => p.key === "format" && p.value === "jpg"), true);
 });
+await test("the percentage is the share of tiles that is really done", { columns: 5, rows: 4, stopAt: 9 }, async (t) => {
+  await t.press("Choose a photo");
+  await t.press("Develop");
+  await t.page.waitForFunction(() => document.querySelector('[role="progressbar"]').textContent.includes("9 of 20"), null, { timeout: 30000 });
+  t.equal("text", await t.page.locator('[role="progressbar"]').textContent(), "45%  ·  9 of 20 tiles done");
+});
+await test("after the last tile the photo is complete and the print is made", { columns: 5, rows: 4, hold: true }, async (t) => {
+  await t.press("Choose a photo");
+  await t.press("Develop");
+  await t.page.waitForFunction(() => document.querySelector('[role="progressbar"]').textContent === "100%  ·  making the print", null, { timeout: 30000 });
+});
 await test("cancel stops at once and the photo is back on the bench", { tileDelay: 100000 }, async (t) => {
   await t.press("Choose a photo");
   await t.press("Develop");
