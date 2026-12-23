@@ -40,6 +40,12 @@ class WindowTest {
         File(folder, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         Log.i("Safelight", "screenshot $name")
     }
+    /** How fast the page draws here, and which effects it has given up. */
+    private fun ActivityScenario<MainActivity>.pace(where: String) {
+        js("(window.__n=0,window.__t=performance.now(),(function f(){window.__n++;if(performance.now()-window.__t<3000)requestAnimationFrame(f);else window.__fps=window.__n/3})(),1)")
+        Thread.sleep(3500)
+        Log.i("Safelight", "pace at $where: ${js("Math.round(window.__fps)+' fps, '+(document.documentElement.className||'all effects')+', '+innerWidth+'x'+innerHeight+'@'+devicePixelRatio")}")
+    }
     private val here = "document.querySelector('.place.here')?.getAttribute('aria-label')"
     private fun press(label: String) = "(()=>{const b=[...document.querySelectorAll('.place.here button, .bar button, .menu.here button')].find(b=>b.offsetParent!==null&&(b.innerText+' '+(b.getAttribute('aria-label')||'')).includes('$label'));b.click();return true})()"
 
@@ -51,6 +57,7 @@ class WindowTest {
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             s.until("the start screen", 90, "$here=='Start'&&document.querySelector('.engine').textContent.includes('Works offline')")
             Thread.sleep(6000)
+            s.pace("start")
             shot("1-start")
             s.onActivity { a ->
                 // The app refuses links to its own files from outside, so the photo is taken in like one from the picker.
@@ -60,6 +67,7 @@ class WindowTest {
             }
             s.until("the estimate", 240, "document.querySelector('.sheet .main small')?.innerText.match(/^about|^a few/)!=null")
             Thread.sleep(4000)
+            s.pace("photo")
             shot("2-photo")
             assertTrue(s.js("document.querySelector('.title b').innerText").contains("kedi"))
             s.js(press("Fast"))
@@ -76,6 +84,7 @@ class WindowTest {
             s.js(press("Library"))
             s.until("the library", 30, "$here=='Library'&&!!document.querySelector('.print img:not(.soft)')")
             Thread.sleep(3000)
+            s.pace("library")
             shot("5-library")
             s.js(press("Appearance"))
             Thread.sleep(1500)

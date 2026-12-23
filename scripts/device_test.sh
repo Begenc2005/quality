@@ -10,11 +10,15 @@ adb logcat -G 8M; adb logcat -c
 
 adb install -r -t "$apks/app-debug.apk" || exit 1
 adb install -r -t "$apks/app-debug-androidTest.apk" || exit 1
+# The log is copied while it is written, so that something is left when the device itself stops.
+adb logcat -v time > "$out/log-live.txt" 2>/dev/null & live=$!
 for class in PipelineTest WindowTest; do
   echo "== $class"
-  adb shell am instrument -w -e class "app.safelight.$class" app.safelight.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/$class.txt"
+  timeout 1500 adb shell am instrument -w -e class "app.safelight.$class" app.safelight.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/$class.txt"
   grep -q "^OK (" "$out/$class.txt" || { status=1; echo "$class FAILED"; }
+  if ! timeout 20 adb shell true; then echo "the device stopped answering during $class"; kill $live; exit 1; fi
 done
+kill $live
 adb pull /sdcard/Android/data/app.safelight/files/screens "$out/" || true
 adb logcat -d -s Safelight:V AndroidRuntime:E DEBUG:V chromium:E > "$out/log-tests.txt" || true
 adb logcat -d | grep -i -E "camera|CXCP|ImageCapture|Safelight" | tail -4000 > "$out/log-camera.txt" || true
