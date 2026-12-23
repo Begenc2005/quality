@@ -1,5 +1,5 @@
 import { Bridge, HostError, type DeviceInfo, type Estimate, type Format, type HistoryItem, type Mode, type Picked, type Scale, type SourceImage } from "./bridge.ts";
-import { date, duration, enlargement, explain, megapixels, remarks, size } from "./copy.ts";
+import { about, date, duration, enlargement, explain, megapixels, remarks, size } from "./copy.ts";
 import { clear, cover, el, pin } from "./dom.ts";
 import { clamp, mix, type Vec3 } from "./math.ts";
 import { DIAL_STOPS } from "./lettering.ts";
@@ -287,7 +287,7 @@ export class App {
     clear(u.advice, ...advice);
     // On a phone the room moves up, so that the text never lies on the dial or on a button.
     this.scene.reserve(!this.scene.wide && advice.length ? Math.max(0, u.advice.offsetHeight - 40) : 0);
-    u.cost.textContent = e ? (s.length > 1 ? `about ${duration(e.seconds)} each` : `about ${duration(e.seconds)}`) : this.impossible ? "Not possible now" : "Timing this device";
+    u.cost.textContent = e ? (s.length > 1 ? `${about(e.seconds)} each` : about(e.seconds)) : this.impossible ? "Not possible now" : "Timing this device";
   }
 
   private say(text: string, options: { action?: [string, () => void]; stay?: boolean } = {}) {

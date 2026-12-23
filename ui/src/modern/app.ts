@@ -1,6 +1,6 @@
 /** The modern look of Safelight: a normal program with a stage, a panel and a library. */
 import { HostError, type Bridge, type DeviceInfo, type Estimate, type Format, type HistoryItem, type Mode, type Picked, type Scale, type SourceImage } from "../bridge.ts";
-import { date, duration, enlargement, explain, megapixels, remarks, size } from "../copy.ts";
+import { about, date, duration, enlargement, explain, megapixels, remarks, size } from "../copy.ts";
 import { clear, el } from "../dom.ts";
 import { clamp } from "../math.ts";
 import { Sounds } from "../sound.ts";
@@ -450,7 +450,7 @@ export class ModernApp {
     const all = e && one ? remarks(e, this.limit, TIME_LIMIT).map((r) => el("p", {}, r.text, r.action && " ", r.action && el("button", { onclick: () => { this.limit = r.action!.limit; void this.askEstimate(); } }, r.action.label))) : [];
     if (this.impossible) all.push(el("p", {}, explain(this.impossible)));
     if (e || this.impossible || !one) clear(u.remarks, ...all);
-    words(u.cost, e ? `about ${duration(e.seconds)}${one ? "" : " each"}` : this.impossible ? "not possible now" : "timing this device");
+    words(u.cost, e ? `${about(e.seconds)}${one ? "" : " each"}` : this.impossible ? "not possible now" : "timing this device");
     if (this.place === "editor") this.aim();
   }
   private async askEstimate() {

@@ -27,6 +27,7 @@ export function duration(seconds: number): string {
   const minutes = Math.round(seconds / 300) * 5, h = Math.floor(minutes / 60), m = minutes % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
+export const about = (seconds: number) => (seconds < 8 ? duration(seconds) : `about ${duration(seconds)}`);
 export const megapixels = (w: number, h: number) => {
   const mp = (w * h) / 1e6;
   return mp >= 9.95 ? `${Math.round(mp)} MP` : `${Math.max(0.1, mp).toFixed(1)} MP`;

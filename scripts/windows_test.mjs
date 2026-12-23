@@ -47,7 +47,7 @@ async function stop() {
 const here = (label, seconds = 60) => page.waitForSelector(`section[aria-label="${label}"].here`, { timeout: seconds * 1000 });
 const press = (text) => page.locator(".place.here button:visible, .tabs:not(.off) button:visible, .menu.here button, .note.here button:visible").filter({ hasText: text }).or(page.locator(`:is(.place.here, .bar) button[aria-label*="${text}"]:visible`)).first().click({ timeout: 30000 });
 const enhance = async () => { await here("Photo"); await page.locator(".place.here .sheet .main").click({ timeout: 30000 }); };
-const estimated = async () => { await page.waitForFunction(() => document.querySelector(".sheet .main small")?.innerText.match(/^about|^not possible/), null, { timeout: 900000, polling: 500 });
+const estimated = async () => { await page.waitForFunction(() => document.querySelector(".sheet .main small")?.innerText.match(/^about|^a few|^not possible/), null, { timeout: 900000, polling: 500 });
   if (await page.locator(".sheet .main:visible").innerText().then((t) => t.includes("not possible"))) throw new Error("the app says: " + (await page.locator(".remarks").innerText())); };
 const note = (text) => page.waitForSelector(`.note.here:has-text("${text}")`, { timeout: 60000 });
 const shot = (name) => page.screenshot({ path: path.join(out, name + ".png") });
@@ -246,7 +246,7 @@ await test("the darkroom look develops a photo too, and leads back", async () =>
   await here("Bench", 90);
   await drop("disc.png");
   await page.waitForSelector(".place.here .head b:has-text('disc.png')", { timeout: 60000 });
-  await page.locator(".place.here .tape.main:has-text('about')").click({ timeout: 300000 });
+  await page.locator(".place.here .tape.main:not(:has-text('Timing'))").click({ timeout: 300000 });
   await here("Result", 900);
   await wait(6000);
   await shot("7-darkroom");
