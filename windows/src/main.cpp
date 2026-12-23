@@ -17,9 +17,11 @@
 #include <deque>
 #include <functional>
 #include <fstream>
+#include <span>
 #include <thread>
 
 #include "../../core/json.h"
+#include "bundle.h"
 #include "developer.h"
 #include "gpu.h"
 #include "images.h"
@@ -439,10 +441,18 @@ void App::serve(ICoreWebView2WebResourceRequestedEventArgs* args) {
         return;
     }
 
-    fs::path base = appFolder() / L"ui", rest = path == L"/" ? L"index.html" : path.substr(1);
+    if (!path.starts_with(L"/media/")) {
+        const std::wstring name = path == L"/" ? L"index.html" : path.substr(1);
+        const std::span<const char> data = bundle::find(L"ui/" + name);
+        ComPtr<IStream> packed;
+        packed.Attach(data.empty() ? nullptr : SHCreateMemStream(reinterpret_cast<const BYTE*>(data.data()), static_cast<UINT>(data.size())));
+        args->put_Response((packed ? response(packed.Get(), 200, contentType(name)) : response("", 404, L"text/plain")).Get());
+        return;
+    }
+    fs::path base, rest;
     if (path.starts_with(L"/media/bench/")) { base = prints_->bench; rest = path.substr(13); }
     else if (path.starts_with(L"/media/prints/")) { base = prints_->line; rest = path.substr(14); }
-    bool allowed = path.find(L'%') == std::wstring::npos && path.find(L'\\') == std::wstring::npos && path.find(L':') == std::wstring::npos;
+    bool allowed = !base.empty() && path.find(L'%') == std::wstring::npos && path.find(L'\\') == std::wstring::npos && path.find(L':') == std::wstring::npos;
     for (const auto& part : rest) if (part == L"..") allowed = false;
     ComPtr<IStream> stream;
     const fs::path file = base / rest;
@@ -478,7 +488,7 @@ void App::handle(const Json& m, std::vector<fs::path> files) {
         if (method == "deviceInfo") {
             later(id, [this] {
                 const Gpu& gpu = queryGpu();
-                return Json(Json::Object{{"platform", "windows"}, {"version", "1.0.0"}, {"gpu", gpu.available ? Json(gpu.name) : Json()}, {"nativeCamera", false}, {"hasCamera", true},
+                return Json(Json::Object{{"platform", "windows"}, {"version", SAFELIGHT_VERSION}, {"gpu", gpu.available ? Json(gpu.name) : Json()}, {"nativeCamera", false}, {"hasCamera", true},
                     {"canShare", true}, {"canPaste", true}, {"safeArea", Json::Object{{"top", 0}, {"right", 0}, {"bottom", 0}, {"left", 0}}}, {"preferences", preferences()}, {"jobs", developer_->active()}});
             });
         } else if (method == "listHistory") {
@@ -707,8 +717,9 @@ void App::save(int id, const Json& p) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
-    // Libraries are only loaded from the system and never from the folder a photo lies in.
-    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_APPLICATION_DIR);
+    // Libraries are only loaded from the system and never from the folder a photo
+    // or the program itself lies in, which is often the downloads folder.
+    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) return 1;
     int code = 0;
     {

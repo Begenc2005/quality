@@ -1,9 +1,9 @@
-The first version of Safelight: an AI photo enhancer that works like a darkroom, completely offline.
+The Windows app is now **one single file**. There is nothing to unzip and no folder to keep beside it.
 
-**Windows 10 and 11:** download `Safelight-Windows.zip`, unzip it and double-click `Safelight.exe`. If Windows says that it protected your PC, choose *More info*, then *Run anyway*: the program has no paid signature.
+**Windows 10 and 11:** download `Safelight.exe` and double-click it. If Windows says that it protected your PC, choose *More info*, then *Run anyway*: the program has no paid signature. The first start puts the AI engine (about 50 MB) into `%LOCALAPPDATA%\Safelight`. Coming from 1.0.0, delete the old Safelight folder; your drying line stays.
 
-**Android 8 and newer:** open `Safelight-Android.apk` on the phone and allow the installation.
+Fixed: the AI stopped on PCs where the Windows user name has letters that the system code page does not know, for example "Şükrü" on an English Windows.
 
-This APK is signed with a temporary key. A later version signed with another key can only be installed after this one has been removed. Removing the app also deletes its drying line, so save the prints you want to keep.
+**Android 8 and newer:** `Safelight-Android.apk` is unchanged, the same file as in 1.0.0. If you have that version, there is nothing to do.
 
 SHA-256 of the files:

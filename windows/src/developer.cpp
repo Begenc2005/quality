@@ -9,7 +9,9 @@
 #include "../../core/exe_output.h"
 #include "../../core/pixels.h"
 #include "../../core/png_writer.h"
+#include "bundle.h"
 #include "gpu.h"
+#include "plain_path.h"
 
 using sl::Json;
 using sl::TileRect;
@@ -62,6 +64,8 @@ Developer::~Developer() {
 }
 
 void Developer::loop() {
+    // Done while the first photo is still being chosen. A problem is reported when the engine is needed.
+    try { bundle::unpackEngine(); } catch (const std::exception&) {}
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     for (;;) {
         std::function<void()> task;
@@ -122,6 +126,7 @@ void Developer::measure(const std::string& mode, EngineProcess& engine) {
     std::vector<uint8_t> grey(size * size * 3);
     for (size_t i = 0; i < grey.size(); ++i) grey[i] = static_cast<uint8_t>(90 + (i * 7919 >> 3) % 80);
     for (int i = 0; i < 2; ++i) sl::writePng(create(folder / L"in" / tileName(i)), grey.data(), size * 3, size, size, 3);
+    bundle::unpackEngine();                               // not part of the time that is measured
     const ULONGLONG start = GetTickCount64();
     std::vector<double> at;
     launch(engine, folder, mode, size + 2 * kEngineOwnPad, [&](const fs::path&) { at.push_back(secondsSince(start)); });
@@ -152,7 +157,7 @@ void Developer::estimate(const std::string& id, const std::string& mode, int sca
 /// Runs the engine over folder/in and reports every finished file in folder/out.
 void Developer::launch(EngineProcess& engine, const fs::path& folder, const std::string& mode, int tile,
                        const std::function<void(const fs::path&)>& onFile) {
-    if (!EngineProcess::installed()) throw Trouble("engine_missing");
+    const fs::path ai = bundle::unpackEngine();
     if (!queryGpu().loader) throw Trouble("no_vulkan");
     bool noGpu = false, noMemory = false;
     std::vector<std::wstring> seen;
@@ -162,8 +167,8 @@ void Developer::launch(EngineProcess& engine, const fs::path& folder, const std:
         seen.push_back(name);
         onFile(folder / L"out" / name);
     };
-    const DWORD code = engine.run(folder,
-        {L"-i", L"in", L"-o", L"out", L"-n", modelName(mode), L"-m", EngineProcess::models().wstring(), L"-s", L"4",
+    const DWORD code = engine.run(ai / L"engine" / L"realesrgan-ncnn-vulkan.exe", plainPath(folder),
+        {L"-i", L"in", L"-o", L"out", L"-n", modelName(mode), L"-m", (ai / L"models").wstring(), L"-s", L"4",
          L"-t", std::to_wstring(tile), L"-j", L"1:1:1", L"-f", L"png", L"-v"},
         [&](const std::string& text) {
             const sl::ExeEvent event = sl::parseExeLine(text);

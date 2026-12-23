@@ -23,18 +23,7 @@ std::wstring quoted(const std::wstring& a) {
 }
 }  // namespace
 
-fs::path EngineProcess::executable() { return appFolder() / L"engine" / L"realesrgan-ncnn-vulkan.exe"; }
-fs::path EngineProcess::models() { return appFolder() / L"models"; }
-bool EngineProcess::installed() {
-    std::error_code e;
-    if (!fs::exists(executable(), e)) return false;
-    for (const wchar_t* name : {L"realesrgan-x4plus", L"realesrgan-x4plus-anime", L"realesr-animevideov3-x4"})
-        for (const wchar_t* end : {L".param", L".bin"})
-            if (!fs::exists(models() / (std::wstring(name) + end), e)) return false;
-    return true;
-}
-
-DWORD EngineProcess::run(const fs::path& folder, const std::vector<std::wstring>& arguments,
+DWORD EngineProcess::run(const fs::path& program, const fs::path& folder, const std::vector<std::wstring>& arguments,
                          const std::function<void(const std::string&)>& onLine, const std::function<void()>& onIdle) {
     SECURITY_ATTRIBUTES inherit{sizeof inherit, nullptr, TRUE};
     Handle readEnd, writeEnd, nothing;
@@ -42,7 +31,7 @@ DWORD EngineProcess::run(const fs::path& folder, const std::vector<std::wstring>
     SetHandleInformation(readEnd.h, HANDLE_FLAG_INHERIT, 0);
     nothing.h = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, nullptr);
 
-    std::wstring command = quoted(executable().wstring());
+    std::wstring command = quoted(program.wstring());
     for (const auto& a : arguments) command += L' ' + quoted(a);
 
     // Only these three handles are passed on, whatever else the app has open.
@@ -69,7 +58,7 @@ DWORD EngineProcess::run(const fs::path& folder, const std::vector<std::wstring>
     SetInformationJobObject(job.h, JobObjectExtendedLimitInformation, &limits, sizeof limits);
 
     PROCESS_INFORMATION info{};
-    const BOOL made = CreateProcessW(executable().c_str(), command.data(), nullptr, nullptr, TRUE,
+    const BOOL made = CreateProcessW(program.c_str(), command.data(), nullptr, nullptr, TRUE,
         CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT, nullptr, folder.c_str(), &start.StartupInfo, &info);
     const DWORD error = GetLastError();
     DeleteProcThreadAttributeList(start.lpAttributeList);

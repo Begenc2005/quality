@@ -10,7 +10,7 @@ const messages: Record<string, string> = {
   camera_failed: "The camera could not start. Another app may be using it.",
   disk_full: "The disk is full. Free some space and try again.",
   cannot_write: "The file could not be saved there. Choose another folder.",
-  engine_missing: "The AI files are missing. Unzip the whole Safelight folder again and start the app from there.",
+  engine_missing: "The AI files could not be prepared. Start Safelight again. If that does not help, an antivirus program may be blocking them.",
   engine_failed: "The AI stopped before it finished. Your photo is unchanged. Please try again.",
   nothing_to_paste: "There is no image on the clipboard.",
   too_large_webp: "WebP cannot hold images wider or taller than 16,383 pixels. Choose PNG or JPG.",

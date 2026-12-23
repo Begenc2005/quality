@@ -23,20 +23,15 @@ std::wstring wide(std::string_view text) {
     return out;
 }
 
-fs::path appFolder() {
-    static const fs::path folder = [] {
-        std::wstring path(32768, L'\0');
-        path.resize(GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size())));
-        return fs::path(path).parent_path();
-    }();
-    return folder;
-}
-
 fs::path dataFolder() {
     static const fs::path folder = [] {
         PWSTR path = nullptr;
         fs::path base;
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &path))) base = path;
+        // The automatic tests use a folder with letters of several alphabets, like many user names.
+        wchar_t test[1024];
+        const DWORD length = GetEnvironmentVariableW(L"SAFELIGHT_TEST_DATA_FOLDER", test, 1024);
+        if (length > 0 && length < 1024) base = test;
+        else if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &path))) base = path;
         else base = fs::temp_directory_path();
         CoTaskMemFree(path);
         base /= L"Safelight";

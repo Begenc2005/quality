@@ -22,9 +22,11 @@ It works completely offline: no server, no account, no ads, no tracking.</p>
 
 Download the newest version from the [Releases](../../releases/latest) page.
 
-**Windows 10 and 11 (64-bit).** Unzip `Safelight-Windows.zip` and double-click `Safelight.exe`. Nothing is
-installed. Keep the folders next to it. The program has no paid signature, so Windows may show "Windows
-protected your PC": choose *More info*, then *Run anyway*. You need a graphics driver with Vulkan (AMD, Intel
+**Windows 10 and 11 (64-bit).** Download `Safelight.exe` and double-click it. It is one file with everything
+inside, and nothing is installed. The program has no paid signature, so Windows may show "Windows protected
+your PC": choose *More info*, then *Run anyway*. The first start puts the AI engine (about 50 MB) into
+`%LOCALAPPDATA%\Safelight`, where the finished prints are kept too. To remove Safelight completely, delete
+that folder and the program. You need a graphics driver with Vulkan (AMD, Intel
 or NVIDIA, from about 2016 on) and the WebView2 Runtime, which Windows 11 has built in.
 
 **Android 8 and newer (64-bit).** Open `Safelight-Android.apk` on the phone and allow the installation. If the
@@ -57,7 +59,7 @@ fewer pixels than the original.
 ```
 ui/        the shared interface: TypeScript, WebGL2 and hand-written GLSL, no framework
 core/      shared C++: size and time planning, scaling, joining tiles, PNG writing, ncnn tiler
-windows/   C++20 host with WebView2; runs realesrgan-ncnn-vulkan.exe as a hidden process
+windows/   C++20 host with WebView2; one .exe with the interface, engine and models inside
 android/   Kotlin host, CameraX, foreground service; runs ncnn through JNI
 models/    the model files (downloaded, not in git)
 scripts/   downloads with pinned hashes, tests, icons
@@ -85,7 +87,7 @@ cd ui && npm ci && npm run build && cd ..
 ```sh
 python scripts/fetch_components.py engine webview2 libwebp zlib
 cmake -S windows -B build/windows -A x64
-cmake --build build/windows --config Release      # result: build/windows/Safelight
+cmake --build build/windows --config Release      # result: build/windows/Release/Safelight.exe
 ```
 
 **Android** (JDK 17, Android SDK 36, NDK 30.0.16248370, CMake 3.31.6):
