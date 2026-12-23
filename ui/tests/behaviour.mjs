@@ -98,7 +98,7 @@ await test("a refused camera is explained", { platform: "android", nativeCamera:
   await t.note("not allowed to use the camera");
   await t.here("Bench");
 });
-for (const [code, words] of [["no_vulkan", "Vulkan"], ["out_of_memory", "not enough memory"], ["disk_full", "disk is full"], ["engine_missing", "Unzip"]])
+for (const [code, words] of [["no_vulkan", "Vulkan"], ["out_of_memory", "not enough memory"], ["disk_full", "disk is full"], ["engine_missing", "could not be prepared"]])
   await test(`error ${code} is explained and nothing is lost`, { fail: code }, async (t) => {
     await t.press("Choose a photo");
     await t.press("Develop");

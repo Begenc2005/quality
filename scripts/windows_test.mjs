@@ -1,21 +1,22 @@
 // Drives the finished Windows app through its own page, with the real engine:
-//   node scripts/windows_test.mjs PACKAGE_FOLDER PICTURES OUTPUT
+//   node scripts/windows_test.mjs SAFELIGHT_EXE PICTURES OUTPUT
 // Needs a Vulkan driver. On cloud machines this is Mesa's software driver.
 import { createRequire } from "node:module";
 import { spawn, execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
-import { cp } from "node:fs/promises";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const { chromium } = createRequire(fileURLToPath(new URL("../ui/package.json", import.meta.url)))("playwright-core");
 
-const [packageFolder, pictures, out] = process.argv.slice(2).map((p) => path.resolve(p));
+const [program, pictures, out] = process.argv.slice(2).map((p) => path.resolve(p));
 mkdirSync(out, { recursive: true });
 // Spaces and letters of several alphabets in the path, as on a real PC.
 const home = path.join(process.env.RUNNER_TEMP ?? process.env.TEMP, "Ağaç фото folder");
 rmSync(home, { recursive: true, force: true });
-await cp(packageFolder, home, { recursive: true });   // cpSync spoils letters outside ASCII on Windows
-const data = path.join(process.env.LOCALAPPDATA, "Safelight");
+mkdirSync(home, { recursive: true });
+copyFileSync(program, path.join(home, "Safelight.exe"));   // this one file and nothing beside it
+const userData = path.join(process.env.RUNNER_TEMP ?? process.env.TEMP, "Kullanıcı Şükrü данные");
+const data = path.join(userData, "Safelight");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const powershell = (code) => execFileSync("powershell", ["-NoProfile", "-Command", code], { encoding: "utf8", timeout: 90000 });
 const engines = () => execFileSync("tasklist", ["/FI", "IMAGENAME eq realesrgan-ncnn-vulkan.exe"], { encoding: "utf8" }).includes("realesrgan");
@@ -26,7 +27,7 @@ function screenOf(name) {
 }
 async function start(files = [], env = {}) {
   app = spawn(path.join(home, "Safelight.exe"), files, {
-    env: { ...process.env, SAFELIGHT_TEST_BROWSER_ARGUMENTS: "--remote-debugging-port=9333 --enable-unsafe-swiftshader --ignore-gpu-blocklist --use-fake-device-for-media-stream --use-fake-ui-for-media-stream", ...env },
+    env: { ...process.env, SAFELIGHT_TEST_DATA_FOLDER: userData, SAFELIGHT_TEST_BROWSER_ARGUMENTS: "--remote-debugging-port=9333 --enable-unsafe-swiftshader --ignore-gpu-blocklist --use-fake-device-for-media-stream --use-fake-ui-for-media-stream", ...env },
   });
   for (let i = 0; ; i++) {
     try { browser = await chromium.connectOverCDP("http://127.0.0.1:9333"); break; }
@@ -217,6 +218,23 @@ await test("history survives a restart", async () => {
   await start();
   await press("Drying line");
   await page.waitForSelector("text=Print 1 of", { timeout: 30000 });
+  await stop();
+});
+await test("the program is one file, and a damaged engine is repaired", async () => {
+  const beside = readdirSync(home);
+  if (beside.join() !== "Safelight.exe") throw new Error("beside the program: " + beside.join(", "));
+  const model = path.join(data, "ai", "models", "realesr-animevideov3-x4.bin"), engine = path.join(data, "ai", "engine", "realesrgan-ncnn-vulkan.exe");
+  const size = statSync(model).size;
+  truncateSync(model, 1000);
+  const bytes = readFileSync(engine);
+  bytes[5000] ^= 255;                                  // the same size, but not the same program
+  writeFileSync(engine, bytes);
+  await start();
+  await develop("disc.png", "Fast", "repaired");
+  bytes[5000] ^= 255;
+  if (statSync(model).size !== size || !readFileSync(engine).equals(bytes)) throw new Error("the files were not repaired");
+  if (!(await page.evaluate(() => fetch("THIRD_PARTY_LICENSES.md").then((r) => r.text()))).includes("ncnn")) throw new Error("no licences inside");
+  if ((await page.evaluate(() => fetch("ui/../engine/realesrgan-ncnn-vulkan.exe").then((r) => r.status))) !== 404) throw new Error("the page can read the engine");
   await stop();
 });
 writeFileSync(path.join(out, "results.json"), JSON.stringify(results, null, 2));

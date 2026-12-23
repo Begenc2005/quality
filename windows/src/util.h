@@ -18,7 +18,6 @@ struct Trouble : std::exception {
 std::string utf8(std::wstring_view text);
 std::wstring wide(std::string_view text);
 
-fs::path appFolder();                    // where Safelight.exe is
 fs::path dataFolder();                   // %LOCALAPPDATA%\Safelight
 std::string newId(const char* prefix);   // plain ASCII, unique
 std::string readText(const fs::path& file);

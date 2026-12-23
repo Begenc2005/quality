@@ -29,14 +29,14 @@ jobs:
         working-directory: ui
       - run: cmake -S windows -B build/windows -A x64
       - run: cmake --build build/windows --config Release --parallel
-      - name: Zip the portable folder
+      - name: Collect the program
         shell: pwsh
         run: |
           New-Item -ItemType Directory out -Force | Out-Null
-          Compress-Archive -Path build/windows/Safelight -DestinationPath out/Safelight-Windows.zip
-          Get-ChildItem build/windows/Safelight -Recurse -File | Select-Object FullName, Length
+          Copy-Item build/windows/Release/Safelight.exe out/
+          Get-Item out/Safelight.exe | Select-Object Name, Length, @{ n = "Version"; e = { $_.VersionInfo.FileVersion } }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: Safelight-Windows, path: out/Safelight-Windows.zip, if-no-files-found: error }
+        with: { name: Safelight-Windows, path: out/Safelight.exe, if-no-files-found: error }
       - name: Test pictures
         run: |
           python -m pip install --quiet numpy pillow
@@ -51,7 +51,7 @@ jobs:
           $had = Test-Path "$clients\$id"
           foreach ($k in $clients, $states) { if (Test-Path "$k\$id") { Rename-Item "$k\$id" "hidden" } }
           New-Item -ItemType Directory windows-output -Force | Out-Null
-          $app = Start-Process build/windows/Safelight/Safelight.exe -PassThru
+          $app = Start-Process out/Safelight.exe -PassThru
           Start-Sleep 6
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width,$b.Height
@@ -72,7 +72,7 @@ jobs:
           # Take the Vulkan loader away for a moment, like on a PC with an old graphics driver.
           $dll = "C:\Windows\System32\vulkan-1.dll"
           if (Test-Path $dll) { takeown /f $dll | Out-Null; icacls $dll /grant "${env:USERNAME}:F" | Out-Null; Rename-Item $dll vulkan-1.away }
-          node scripts/windows_test.mjs build/windows/Safelight test-pictures windows-output
+          node scripts/windows_test.mjs out/Safelight.exe test-pictures windows-output
           exit $LASTEXITCODE
         shell: pwsh
       - name: With a software Vulkan driver
@@ -82,7 +82,7 @@ jobs:
           # Registered like a real driver: the loader ignores environment variables when it runs as administrator.
           New-Item HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Force | Out-Null
           New-ItemProperty HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Name (Resolve-Path third_party/mesa/x64/lvp_icd.x86_64.json).Path -Value 0 -PropertyType DWord -Force | Out-Null
-          node scripts/windows_test.mjs build/windows/Safelight test-pictures windows-output
+          node scripts/windows_test.mjs out/Safelight.exe test-pictures windows-output
           $code = $LASTEXITCODE
           python -X utf8 scripts/check_results.py windows-output test-pictures
           if ($code -ne 0 -or $LASTEXITCODE -ne 0) { exit 1 }
@@ -228,10 +228,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts)
+          # The release has the version of the Windows app. The APK is only a new one when its own version
+          # was raised: a rebuilt APK has another temporary key and could not be installed over the old one.
+          version=$(grep -oP 'project\(Safelight VERSION \K[0-9.]+' windows/CMakeLists.txt)
+          android=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts)
           if gh release view "v$version" > /dev/null 2>&1; then
-            echo "::notice::v$version is already published. Raise versionName and versionCode to publish a new one."
+            echo "::notice::v$version is already published. Raise the version in windows/CMakeLists.txt to publish a new one."
             exit 0
           fi
-          { cat docs/release-notes.md; echo; echo '```'; (cd out && sha256sum Safelight-*); echo '```'; } > notes.md
-          gh release create "v$version" out/Safelight-Windows.zip out/Safelight-Android.apk --target "$GITHUB_SHA" --title "Safelight $version" --notes-file notes.md
+          if gh release view "v$android" > /dev/null 2>&1; then
+            gh release download "v$android" --pattern Safelight-Android.apk --dir out --clobber
+          fi
+          { cat docs/release-notes.md; echo; echo '```'; (cd out && sha256sum Safelight.exe Safelight-Android.apk); echo '```'; } > notes.md
+          gh release create "v$version" out/Safelight.exe out/Safelight-Android.apk --target "$GITHUB_SHA" --title "Safelight $version" --notes-file notes.md
