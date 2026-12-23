@@ -1,7 +1,8 @@
 /**
  * The picture behind the start screen: a lake at dusk, or in the morning for the light theme.
  * It is drawn twice, once sharp and once the way a lens shows it out of focus, where every
- * small light becomes a disc. The window shows the soft one and the frame cuts out the sharp one.
+ * small light becomes a disc. It is painted by the main processor, once: hundreds of small shapes and
+ * gradients are nothing for it, but they stopped the graphics driver of Android's emulator. The window shows the soft one and the frame cuts out the sharp one.
  */
 import { clamp, mix } from "../math.ts";
 
@@ -34,9 +35,8 @@ function ridge(seed: number) {
 export function scenery(width: number, height: number, dark: boolean): Scenery {
   const P = dark ? DUSK : MORNING, zoom = Math.min(1.5, devicePixelRatio || 1, 2200 / Math.max(width, height));
   const W = Math.round(width * zoom), H = Math.round(height * zoom), u = Math.min(H, W * 0.9) / 900;   // u: one design pixel
-  const make = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", { willReadFrequently: ((window as any).__skip ?? "").includes("w") })!] as const; };
+  const make = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D] as const; };
   const [sharp, g] = make(W, H);
-  if (((window as any).__skip ?? "").includes("v")) return { sharp, soft: make(60, 60)[0] };
   const tall = H > W;
   const shore = Math.round(H * (tall ? 0.5 : 0.555)), sunX = W * 0.64;
 
@@ -127,7 +127,7 @@ export function scenery(width: number, height: number, dark: boolean): Scenery {
 
   // Out of focus: the land melts, and each light opens into a disc.
   const sw = Math.min(W, 900), sh = Math.round((sw * H) / W), [soft, s] = make(sw, sh), wide = sh * 0.02;
-  if (!((window as any).__skip ?? "").includes("b")) s.filter = `blur(${wide}px)`;
+  s.filter = `blur(${wide}px)`;
   s.drawImage(sharp, -wide * 2, -wide * 2, sw + wide * 4, sh + wide * 4);
   s.filter = "none";
   s.globalCompositeOperation = "screen";
@@ -159,7 +159,6 @@ export function scenery(width: number, height: number, dark: boolean): Scenery {
 
 /** A trace of noise, so that soft gradients show no steps. */
 export function grain(canvas: HTMLCanvasElement, seed = 5): HTMLCanvasElement {
-  if (((window as any).__skip ?? "").includes("r")) return canvas;
   const g = canvas.getContext("2d")!, r = random(seed), d = g.getImageData(0, 0, canvas.width, canvas.height), p = d.data;
   for (let i = 0; i < p.length; i += 4) { const n = (r() - 0.5) * 5; p[i] += n; p[i + 1] += n; p[i + 2] += n; }
   g.putImageData(d, 0, 0);

@@ -33,7 +33,7 @@ export class Stage {
   readonly bracket = new Springs({ x: 0, y: 0, w: 1, h: 1, alpha: 0 }, 2.2, 1);
   photo: Photo | null = null;
   private previous: Photo | null = null;
-  landscape: HTMLCanvasElement | null = null;
+  landscape: HTMLCanvasElement | ImageBitmap | null = null;
   video: HTMLVideoElement | null = null;
   mirrored = false;
   hole = false;                                  // the native camera lies behind the page
@@ -50,7 +50,7 @@ export class Stage {
   onSlow: ((milliseconds: number) => void) | null = null;
   private times: number[] = [];
 
-  constructor(readonly canvas: HTMLCanvasElement) { this.g = canvas.getContext("2d", { willReadFrequently: ((window as any).__skip ?? "").includes("p") })!; }
+  constructor(readonly canvas: HTMLCanvasElement) { this.g = canvas.getContext("2d")!; }
 
   resize(w: number, h: number) {
     this.W = w;
@@ -197,7 +197,7 @@ export class Stage {
       g.fill();
       return;
     }
-    if (alpha <= 0.002 || ((window as any).__skip ?? "").includes("s")) return;
+    if (alpha <= 0.002) return;
     g.imageSmoothingQuality = still ? "high" : "medium";
     const photo = this.photo, scene = clamp(this.scenery.value, 0, 1);
 
@@ -209,7 +209,7 @@ export class Stage {
     }
     g.save();
     this.path(f, radius);
-    if (!((window as any).__skip ?? "").includes("c")) g.clip();
+    g.clip();
     g.globalAlpha = alpha;
     if (photo && scene < 1) {
       const old = this.previous, fresh = clamp(this.fresh.value, 0, 1);

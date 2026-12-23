@@ -33,10 +33,7 @@ async function start() {
     });
   } else {
     await style("modern.css");
-    const skip = ((window as any).__skip = device.preferences.debug ?? "");
-    document.head.append(el("style", {}, (skip.includes("f") ? "* { filter: none !important; backdrop-filter: none !important; }" : "") + (skip.includes("m") ? "* { -webkit-mask-image: none !important; }" : "") + (skip.includes("t") ? "* { transition: none !important; animation: none !important; }" : "")));
     await document.fonts.load('600 40px "Wix Madefor"', "Aa×2").catch(() => undefined);
-    if (skip.includes("x")) { document.body.append("empty page"); return; }
     await new ModernApp(bridge, device).start();
   }
 }

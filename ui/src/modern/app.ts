@@ -298,7 +298,6 @@ export class ModernApp {
 
   private breathe(canvas: HTMLCanvasElement) {
     if (this.air.lastElementChild === canvas) return;
-    if (((window as any).__skip ?? "").includes("a")) return;
     const old = ([...this.air.children] as HTMLElement[]).filter((c) => c !== canvas);
     this.air.append(canvas);
     if (!old.length) return;
@@ -309,8 +308,11 @@ export class ModernApp {
     const key = `${innerWidth}x${innerHeight}${this.dark}`;
     if (key !== this.viewKey) {
       this.viewKey = key;
-      this.view = scenery(innerWidth, innerHeight, this.dark);
-      this.stage.landscape = this.view.sharp;
+      const view = (this.view = scenery(innerWidth, innerHeight, this.dark)), old = this.stage.landscape;
+      this.stage.landscape = view.sharp;
+      if (old instanceof ImageBitmap) old.close();
+      // As a bitmap it stays on the graphics processor instead of being sent there for every frame.
+      void createImageBitmap(view.sharp).then((b) => { if (this.view === view) this.stage.landscape = b; else b.close(); }).catch(() => undefined);
     } else if (this.place !== "home") return;
     if (this.place === "home" || this.place === "library") this.breathe(this.view!.soft);
     this.stage.wake();

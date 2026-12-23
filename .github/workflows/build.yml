@@ -11,7 +11,6 @@ permissions:
 
 jobs:
   windows:
-    if: false
     name: Windows app
     runs-on: windows-latest
     timeout-minutes: 75
@@ -146,11 +145,8 @@ jobs:
         with: { name: android-test-apks, path: out/*.apk, retention-days: 3 }
 
   android-device:
-    name: Android emulator ${{ matrix.skip }}
+    name: Android emulator
     needs: android
-    permissions: { actions: read, contents: read }
-    env: { GH_TOKEN: "${{ github.token }}" }
-    strategy: { fail-fast: false, matrix: { skip: ["old", "dark", "x", "v", "vfs", "w", "p", "wp", "vs", "wpf"] } }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -174,13 +170,12 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
-          script: bash scripts/diag.sh "${{ matrix.skip }}"
+          script: bash scripts/device_test.sh apks device-output
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: "diag-${{ matrix.skip }}", path: device-output }
+        with: { name: android-emulator-output, path: device-output }
 
   tests:
-    if: false
     name: Core, engine and interface tests
     runs-on: ubuntu-latest
     timeout-minutes: 40
