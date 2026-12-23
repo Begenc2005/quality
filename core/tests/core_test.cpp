@@ -67,7 +67,8 @@ static void testPlan() {
             CHECK(static_cast<int64_t>(p.aiWidth) * p.aiHeight * 16 <= 64'100'000);
             if (limit > 0) CHECK(p.seconds <= limit * 1.02);
             CHECK(p.aiReduced);
-            CHECK(p.fullSeconds > 1800);
+            r.timeLimitSeconds = 0;          // the time that is promised is the time it takes
+            CHECK(std::fabs(p.fullSeconds - makePlan(r).seconds) < 0.001 && p.fullSeconds > 680);
             CHECK(std::fabs(static_cast<double>(p.aiWidth) / p.aiHeight - 4.0 / 3) < 0.01);
         }
     r.width = 220; r.height = 220; r.scale = 4; r.timeLimitSeconds = 180;

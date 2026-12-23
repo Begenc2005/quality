@@ -32,7 +32,7 @@ struct Plan {
     bool aiReduced = false;              // the AI reads a smaller copy
     bool outputReduced = false;          // smaller than asked for, never smaller than the original
     double seconds = 0;                  // estimate for this plan
-    double fullSeconds = 0;              // estimate if nothing were reduced for time
+    double fullSeconds = 0;              // estimate without a time limit, with what fits into memory
 };
 
 int64_t paddedPixels(int width, int height, int tile, int margin);

@@ -1,5 +1,5 @@
 import { Bridge, HostError, type DeviceInfo, type Estimate, type Format, type HistoryItem, type Mode, type Picked, type Scale, type SourceImage } from "./bridge.ts";
-import { date, duration, explain, megapixels, size } from "./copy.ts";
+import { about, date, duration, enlargement, explain, megapixels, remarks, size } from "./copy.ts";
 import { clear, cover, el, pin } from "./dom.ts";
 import { clamp, mix, type Vec3 } from "./math.ts";
 import { DIAL_STOPS } from "./lettering.ts";
@@ -22,10 +22,8 @@ interface Task { source: SourceImage; job: string | null; item: HistoryItem | nu
 
 export class App {
   private scene: Scene;
-  private bridge = new Bridge();
   private sounds = new Sounds();
   private webcam = new Webcam();
-  private device!: DeviceInfo;
 
   private mode: Mode = "photo";
   private scale: Scale = 2;
@@ -55,7 +53,7 @@ export class App {
   private places = {} as Record<Place, HTMLElement>;
   private ui = {} as Record<string, HTMLElement>;
 
-  constructor(canvas: HTMLCanvasElement, private labels: HTMLElement) {
+  constructor(canvas: HTMLCanvasElement, private labels: HTMLElement, private bridge: Bridge, private device: DeviceInfo) {
     const touch = matchMedia("(pointer: coarse)").matches;
     this.scene = new Scene(canvas, touch ? "TAP TO CHOOSE FROM YOUR GALLERY" : "CLICK TO CHOOSE A FILE\nOR DROP IT HERE, OR PRESS CTRL+V");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -77,7 +75,6 @@ export class App {
     this.arrive("bench");
     requestAnimationFrame((t) => { this.lastFrame = t; this.loop(t); });
 
-    this.device = await this.bridge.call("deviceInfo", {});
     const p = this.device.preferences;
     if (MODES.includes(p.mode as Mode)) this.mode = p.mode as Mode;
     if (SCALES.includes(Number(p.scale) as Scale)) this.scale = Number(p.scale) as Scale;
@@ -132,7 +129,7 @@ export class App {
     this.places.bench = el("section", { class: "place", "aria-label": "Bench" },
       keep("welcome", el("div", { class: "head" }, el("h1", {}, "Safelight"), el("p", {}, "Better photos, developed in the dark."))),
       keep("details", el("div", { class: "head gone" })),
-      keep("advice", el("p", { class: "advice gone" })),
+      keep("advice", el("div", { class: "advice gone" })),
       keep("sheet", el("button", { class: "over", "aria-label": "Choose a photo", onclick: call(() => this.pick()) })),
       keep("camera", el("button", { class: "tape", onclick: call(() => this.openCamera()) }, "Camera")),
       keep("line", el("button", { class: "tape", onclick: call(() => this.toLine()) }, "Drying line")),
@@ -146,7 +143,7 @@ export class App {
       keep("away", el("button", { class: "tape corner", onclick: call(() => this.putAway()) }, "Put away")),
       keep("benchEdge", el("div", { class: "edge" }, keep("engine", el("span", {})), el("div", {},
         keep("sound", el("button", { class: "link", onclick: () => this.setSound(!this.sounds.on) })),
-        el("button", { class: "link", onclick: call(() => this.licences()) }, "Licences")))));
+        el("button", { class: "link", onclick: call(() => this.changeLook()) }, "Modern look")))));
 
     this.places.enlarger = el("section", { class: "place", "aria-label": "Camera" },
       el("button", { class: "tape corner", onclick: call(() => this.closeCamera()) }, "Back to bench"),
@@ -178,7 +175,7 @@ export class App {
         keep("open", el("button", { class: "tape main", onclick: call(() => this.openCentre()) }, el("strong", {}, "Take down"))),
         keep("discard", el("button", { class: "tape", onclick: call(() => this.throwCentre()) }, "Throw away")))));
 
-    this.labels.append(...Object.values(this.places), keep("note", el("div", { class: "note", role: "status" })), keep("papers", el("div", { class: "papers", hidden: true })));
+    this.labels.append(...Object.values(this.places), keep("note", el("div", { class: "note", role: "status" })));
     this.showChoices();
   }
 
@@ -257,7 +254,7 @@ export class App {
     const at = SCALES.indexOf(this.scale);
     this.scene.dial.to(DIAL_STOPS[at]);
     const e = this.estimate;
-    const words = this.scale === 1 ? "Same size, cleaner" : `${this.scale}× larger`;
+    const words = many ? enlargement(this.scale, null, null) : enlargement(this.scale, e, this.sources[0] ?? null);
     u.dial.setAttribute("aria-valuenow", String(this.scale));
     u.dial.setAttribute("aria-valuetext", words);
     clear(u.dialWords, words, el("small", {}, many ? "for every photo" : e ? size(e.outWidth, e.outHeight) : "Turn the dial"));
@@ -283,22 +280,14 @@ export class App {
     const name = s.length > 1 ? `${s.length} photos` : first.name;
     const facts = s.length > 1 ? "They develop one after another." : `${size(first.width, first.height)}, ${megapixels(first.width, first.height)}`;
     const lines: (Node | string)[] = [el("b", {}, name), el("br"), facts];
-    const advice: (Node | string)[] = [];
-    if (e && s.length === 1) {
-      if (e.onProcessor) advice.push("No graphics processor found, so this runs on the main processor. ");
-      if (e.aiReduced && this.limit > 0)
-        advice.push(`Large photo: to finish in ${duration(e.seconds)}, the AI works at ${megapixels(e.aiWidth, e.aiHeight)} and fine detail comes from your original. `,
-          el("button", { class: "link", onclick: () => this.setLimit(0) }, `Use every pixel (${duration(e.fullSeconds)})`));
-      else if (e.aiReduced)
-        advice.push(`The AI works at ${megapixels(e.aiWidth, e.aiHeight)}, the most that fits in memory. Fine detail comes from your original. `, el("button", { class: "link", onclick: () => this.setLimit(TIME_LIMIT) }, "Back to the quick way"));
-      else if (this.limit === 0 && e.seconds > TIME_LIMIT)
-        advice.push(`The AI reads every pixel. `, el("button", { class: "link", onclick: () => this.setLimit(TIME_LIMIT) }, "Back to the quick way"));
-      if (e.outputReduced) advice.push(`The result is ${megapixels(e.outWidth, e.outHeight)}, the largest this device can hold.`);
-    }
-    if (this.impossible) advice.push(explain(this.impossible));
+    const advice = e && s.length === 1 ? remarks(e, this.limit, TIME_LIMIT).map((r) =>
+      el("p", {}, r.text, r.action && " ", r.action && el("button", { class: "link", onclick: () => this.setLimit(r.action!.limit) }, r.action.label))) : [];
+    if (this.impossible) advice.push(el("p", {}, explain(this.impossible)));
     clear(u.details, el("p", { style: "margin:0" }, ...lines));
     clear(u.advice, ...advice);
-    u.cost.textContent = e ? (s.length > 1 ? `about ${duration(e.seconds)} each` : `about ${duration(e.seconds)}`) : this.impossible ? "Not possible now" : "Timing this device";
+    // On a phone the room moves up, so that the text never lies on the dial or on a button.
+    this.scene.reserve(!this.scene.wide && advice.length ? Math.max(0, u.advice.offsetHeight - 40) : 0);
+    u.cost.textContent = e ? (s.length > 1 ? `${about(e.seconds)} each` : about(e.seconds)) : this.impossible ? "Not possible now" : "Timing this device";
   }
 
   private say(text: string, options: { action?: [string, () => void]; stay?: boolean } = {}) {
@@ -344,18 +333,15 @@ export class App {
     this.showChoices();
     void this.askEstimate();
   }
+  /** The other interface starts in a moment; it reads the choice from the preferences. */
+  private async changeLook() {
+    await this.bridge.call("setPreference", { key: "look", value: "modern" }).catch(() => undefined);
+    location.reload();
+  }
   private setLimit(limit: number) { this.limit = limit; void this.askEstimate(); }
   private setFormat(format: Format) { this.format = format; this.remember("format", format); this.showChoices(); }
   private setQuality(quality: number) { this.quality = quality; this.remember("quality", String(quality)); this.showChoices(); }
   private setSound(on: boolean) { this.sounds.on = on; this.remember("sound", on ? "on" : "off"); this.sounds.play("tick"); this.showChoices(); }
-
-  private async licences() {
-    const p = this.ui.papers;
-    const text = await fetch("THIRD_PARTY_LICENSES.md").then((r) => (r.ok ? r.text() : ""));
-    clear(p, el("button", { class: "tape", onclick: () => (p.hidden = true) }, "Close"), el("pre", {}, text));
-    p.hidden = false;
-    p.scrollTop = 0;
-  }
 
   private async pick() {
     try { await this.receive(await this.bridge.call("pickImage", {})); } catch (e) { this.trouble(e); }
@@ -933,8 +919,7 @@ export class App {
   // ---------------------------------------------------------------- input
 
   back() {
-    const u = this.ui, s = this.scene;
-    if (!u.papers.hidden) { u.papers.hidden = true; return; }
+    const s = this.scene;
     switch (s.place) {
       case "enlarger": this.closeCamera(); break;
       case "tray": void this.bridge.call("leave", {}).catch(() => undefined); break;   // work goes on in the background

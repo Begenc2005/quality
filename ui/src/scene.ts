@@ -251,7 +251,8 @@ export class Scene {
     const fov = this.wide ? 0.56 : 0.66;
     const t = Math.tan(fov / 2);
     const top = this.safe.top, bottom = this.safe.bottom;
-    const usable = (this.cssHeight - top - bottom) / this.cssHeight;
+    const kept = this.place === "bench" && this.loaded ? this.kept : 0;
+    const usable = (this.cssHeight - top - bottom - kept) / this.cssHeight;
     const aspect = this.cssWidth / this.cssHeight;
     let d = Math.max(s.h / (2 * t * usable), s.w / (2 * t * aspect));
     let [x, y, z] = s.target;
@@ -260,6 +261,7 @@ export class Scene {
       x += this.pan.all.x.target;
       z = mix(z, 0, clamp(this.zoom.target - 1, 0, 1)) + this.pan.all.z.target;
     }
+    z += (kept / this.cssHeight) * t * d / Math.max(0.2, Math.abs(Math.sin(s.pitch)));
     const goal = { x, y, z, pitch: s.pitch, d, fov };
     if (now) this.cam.set(goal);
     else this.cam.to(goal);
@@ -321,7 +323,7 @@ export class Scene {
   }
   /** Lays the tongs beside the dial. */
   restTongs() {
-    this.tongs.to(this.wide ? { x: 1.25, z: 2.05, y: 0.02, turn: 1.45, open: 0.13 } : { x: 0.1, z: 4.4, y: 0.02, turn: 1.3, open: 0.13 });
+    this.tongs.to(this.wide ? { x: 1.25, z: 2.05, y: 0.02, turn: 1.45, open: 0.13 } : { x: 0.1, z: 6, y: 0.02, turn: 1.3, open: 0.13 });
     if (!this.loaded) this.tongs.to(this.wide ? { x: 8.5 } : { z: 8 });
   }
 
@@ -531,6 +533,9 @@ export class Scene {
 
   wake() { this.lastInput = performance.now(); }
   relook() { this.look(); this.wake(); }
+  /** Keeps this many pixels free below the objects of the bench. */
+  reserve(pixels: number) { if (this.kept !== pixels) { this.kept = pixels; this.relook(); } }
+  private kept = 0;
 
   /** Advances everything by `dt` seconds and draws. Returns false when nothing changed. */
   frame(dt: number, dtReal = dt): boolean {

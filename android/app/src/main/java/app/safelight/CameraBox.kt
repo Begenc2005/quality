@@ -1,7 +1,10 @@
 package app.safelight
 
+import android.graphics.Outline
 import android.util.Size
+import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.camera.core.AspectRatio
@@ -53,7 +56,8 @@ class CameraBox(private val activity: ComponentActivity, private val behind: Fra
                 val v = view ?: PreviewView(activity).also {
                     it.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                     it.scaleType = PreviewView.ScaleType.FILL_CENTER
-                    behind.addView(it, frame)
+                    behind.addView(it, 0, frame)        // under the page, which shows it through its hole
+                    round(it)
                     view = it
                 }
                 p.unbindAll()
@@ -91,9 +95,17 @@ class CameraBox(private val activity: ComponentActivity, private val behind: Fra
     }
 
     /** Puts the preview exactly behind the opening of the lens. Values are in physical pixels. */
-    fun place(x: Int, y: Int, w: Int, h: Int) {
+    fun place(x: Int, y: Int, w: Int, h: Int, radius: Float) {
         frame = FrameLayout.LayoutParams(w, h).apply { leftMargin = x; topMargin = y }
-        view?.layoutParams = frame
+        corner = radius
+        view?.let { it.layoutParams = frame; round(it) }
+    }
+    private var corner = 0f
+    private fun round(v: View) {
+        v.clipToOutline = corner > 0
+        v.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, corner)
+        }
     }
 
     fun take(file: File, flash: Boolean, done: (Trouble?) -> Unit) {

@@ -67,6 +67,8 @@ button:disabled { opacity: .5; cursor: default; }
 
 .edge i { font-style: normal; }
 .advice { position: absolute; margin: 0; left: calc(var(--left) + var(--edge)); right: calc(var(--right) + var(--edge)); bottom: calc(var(--bottom) + 14px); font-size: 13px; line-height: 1.55; font-stretch: 87.5%; color: var(--dim); }
+.advice p { margin: 0; }
+.advice p + p { margin-top: 4px; }
 .advice .link { padding: 0; }
 
 .tools { position: absolute; left: 50%; bottom: calc(var(--bottom) + clamp(18px, 3vh, 34px)); transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 12px 26px; width: calc(100vw - 2 * var(--edge)); flex-wrap: wrap; }
@@ -96,10 +98,6 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 24px; heigh
 .note button { min-height: 48px; min-width: 48px; padding: 0 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #E2371F; text-decoration-thickness: 2px; }
 .note :focus-visible { outline-color: #1C1917; }
 
-.papers { position: absolute; inset: 0; background: #F3EEE3; color: #1C1917; overflow: auto; padding: calc(var(--top) + 28px) max(24px, calc(50vw - 24rem)) calc(var(--bottom) + 48px); pointer-events: auto; user-select: text; -webkit-user-select: text; font-size: 12.5px; line-height: 1.7; }
-.papers[hidden] { display: none; }
-.papers pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
-.papers .tape { position: sticky; top: 0; float: right; }
 
 .gone { display: none !important; }
 

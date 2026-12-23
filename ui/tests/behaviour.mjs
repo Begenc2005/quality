@@ -18,7 +18,7 @@ async function test(name, options, steps) {
   const page = await context.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-  await page.addInitScript({ content: `window.mockOptions = ${JSON.stringify({ tileDelay: 5, columns: 2, rows: 2, ...options })};\n${mock}` });
+  await page.addInitScript({ content: `window.mockOptions = ${JSON.stringify({ tileDelay: 5, columns: 2, rows: 2, preferences: { look: "darkroom" }, ...options })};\n${mock}` });
   const t = {
     page,
     press: (label) => page.locator(".place.here button:visible, .note.here button:visible").filter({ has: page.locator(`text=${label}`) }).or(page.locator(`.place.here button[aria-label*="${label}"]:visible`)).first().click({ timeout: 20000 }),
@@ -89,10 +89,10 @@ await test("several photos develop one after another and end on the line", { pic
   t.equal("order", (await t.calls("enhance")).map((c) => c.id), ["a", "b", "c"]);
   await t.page.waitForSelector("text=Print 1 of 8");
 });
-await test("a large photo explains the limit and can use every pixel", { large: true }, async (t) => {
+await test("a large photo explains the limit and can take longer for more detail", { large: true }, async (t) => {
   await t.press("Choose a photo");
   await t.page.waitForSelector("text=Large photo");
-  await t.press("Use every pixel");
+  await t.press("More detail (41 min)");
   await t.page.waitForSelector("text=The AI reads every pixel");
   t.equal("limits", (await t.calls("estimate")).map((c) => c.limit), [180, 0]);
 });
@@ -160,6 +160,10 @@ await test("every visible control is at least 48 pixels", { platform: "android" 
       .map((b) => ({ n: b.textContent || b.getAttribute("aria-label"), w: b.offsetWidth, h: b.offsetHeight })).filter((b) => b.w < 48 || b.h < 48));
     t.equal("small controls", small, []);
   }
+});
+await test("the modern look is one click away", {}, async (t) => {
+  await t.press("Modern look");
+  await t.page.waitForFunction(() => window.mockCalls?.some((c) => c.method === "setPreference" && c.params.key === "look" && c.params.value === "modern") || document.querySelector("#room"));
 });
 await browser.close();
 site.close();

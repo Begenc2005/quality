@@ -198,7 +198,7 @@ class MainActivity : ComponentActivity() {
             "openCamera" -> openCamera(id, p.getBoolean("front"))
             "cameraFrame" -> now {
                 val d = web.width.toDouble() / p.optDouble("view", web.width / resources.displayMetrics.density.toDouble())
-                camera.place((p.getDouble("x") * d).toInt(), (p.getDouble("y") * d).toInt(), (p.getDouble("w") * d).toInt() + 1, (p.getDouble("h") * d).toInt() + 1)
+                camera.place((p.getDouble("x") * d).toInt(), (p.getDouble("y") * d).toInt(), (p.getDouble("w") * d).toInt() + 1, (p.getDouble("h") * d).toInt() + 1, (p.optDouble("radius", 0.0) * d).toFloat())
             }
             "capture" -> {
                 val shot = File(cacheDir, "shot.jpg")

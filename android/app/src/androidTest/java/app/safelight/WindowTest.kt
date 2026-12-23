@@ -40,8 +40,14 @@ class WindowTest {
         File(folder, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         Log.i("Safelight", "screenshot $name")
     }
+    /** How fast the page draws here, and which effects it has given up. */
+    private fun ActivityScenario<MainActivity>.pace(where: String) {
+        js("(window.__n=0,window.__t=performance.now(),(function f(){window.__n++;if(performance.now()-window.__t<3000)requestAnimationFrame(f);else window.__fps=window.__n/3})(),1)")
+        Thread.sleep(3500)
+        Log.i("Safelight", "pace at $where: ${js("Math.round(window.__fps)+' fps, '+(document.documentElement.className||'all effects')+', '+innerWidth+'x'+innerHeight+'@'+devicePixelRatio")}")
+    }
     private val here = "document.querySelector('.place.here')?.getAttribute('aria-label')"
-    private fun press(label: String) = "(()=>{const b=[...document.querySelectorAll('.place.here button')].find(b=>b.offsetParent!==null&&(b.innerText+' '+(b.getAttribute('aria-label')||'')).includes('$label'));b.click();return true})()"
+    private fun press(label: String) = "(()=>{const b=[...document.querySelectorAll('.place.here button, .bar button, .menu.here button')].find(b=>b.offsetParent!==null&&(b.innerText+' '+(b.getAttribute('aria-label')||'')).includes('$label'));b.click();return true})()"
 
     @Test fun sharedPhotoIsEnhancedInTheWindow() {
         instrumentation.uiAutomation.executeShellCommand("pm grant app.safelight android.permission.POST_NOTIFICATIONS").close()
@@ -49,34 +55,45 @@ class WindowTest {
         val photo = File(shared, "Çiçekli kedi фото.png")
         instrumentation.context.assets.open("cat.png").use { i -> photo.outputStream().use { i.copyTo(it) } }
         ActivityScenario.launch(MainActivity::class.java).use { s ->
-            s.until("the bench", 90, "$here=='Bench'&&document.querySelector('.edge span').innerText.includes('Works offline')")
+            s.until("the start screen", 90, "$here=='Start'&&document.querySelector('.engine').textContent.includes('Works offline')")
             Thread.sleep(6000)
-            shot("1-bench")
+            s.pace("start")
+            shot("1-start")
             s.onActivity { a ->
                 // The app refuses links to its own files from outside, so the photo is taken in like one from the picker.
                 val item = app.prints.take(photo.name) { photo.copyTo(it, true) }.json()
                 val picked = org.json.JSONObject().put("images", org.json.JSONArray().put(item)).put("problems", org.json.JSONArray())
                 a.web.evaluateJavascript("safelightReceive({event:'received',data:$picked})", null)
             }
-            s.until("the estimate", 240, "document.querySelector('.tape.main small')?.innerText.startsWith('about')")
+            s.until("the estimate", 240, "document.querySelector('.sheet .main small')?.innerText.match(/^about|^a few/)!=null")
             Thread.sleep(4000)
-            shot("2-photo-on-the-bench")
-            assertTrue(s.js("document.querySelector('.head:not(.gone) b').innerText").contains("kedi"))
+            s.pace("photo")
+            shot("2-photo")
+            assertTrue(s.js("document.querySelector('.title b').innerText").contains("kedi"))
             s.js(press("Fast"))
-            s.until("the estimate for Fast", 120, "document.querySelector('.tape.main small')?.innerText.startsWith('about')")
-            s.js(press("Develop"))
-            s.until("the tray", 60, "['Developing','Result'].includes($here)")
+            s.until("the estimate for Fast", 120, "document.querySelector('.sheet .main small')?.innerText.match(/^about|^a few/)!=null")
+            s.js("document.querySelector('.place.here .sheet .main').click()")
+            s.until("the work", 60, "['Enhancing','Result'].includes($here)")
             Thread.sleep(600)
-            shot("3-tray")
+            shot("3-enhancing")
             s.until("the result", 300, "$here=='Result'")
             Thread.sleep(9000)
-            shot("4-daylight")
-            s.js(press("Drying line"))
-            s.until("the line", 30, "$here=='Drying line'")
+            shot("4-result")
+            s.js(press("New photo"))
+            s.until("the start screen again", 30, "$here=='Start'")
+            s.js(press("Library"))
+            s.until("the library", 30, "$here=='Library'&&!!document.querySelector('.print img:not(.soft)')")
+            Thread.sleep(3000)
+            s.pace("library")
+            shot("5-library")
+            s.js(press("Appearance"))
+            Thread.sleep(1500)
+            s.js(press("Darkroom"))
+            s.until("the darkroom", 90, "$here=='Bench'")
             Thread.sleep(6000)
-            shot("5-line")
-            s.js(press("Bench"))
-            s.until("the bench again", 30, "$here=='Bench'")
+            shot("8-darkroom")
+            s.js(press("Modern look"))
+            s.until("the way back", 90, "$here=='Start'")
         }
         assertTrue(app.prints.list().length() > 0)
     }
@@ -85,13 +102,17 @@ class WindowTest {
         for (p in listOf("CAMERA", "POST_NOTIFICATIONS")) instrumentation.uiAutomation.executeShellCommand("pm grant app.safelight android.permission.$p").close()
         app.getSharedPreferences("choices", 0).edit().putString("mode", "fast").putString("scale", "1").commit()
         ActivityScenario.launch(MainActivity::class.java).use { s ->
-            s.until("the bench", 90, "$here=='Bench'&&document.querySelector('.edge span').innerText.includes('Works offline')")
+            s.until("the start screen", 90, "$here=='Start'&&document.querySelector('.engine').textContent.includes('Works offline')")
             s.js(press("Camera"))
-            s.until("the camera", 60, "$here=='Camera'&&!document.querySelector('.shutter').disabled")
+            s.until("the camera", 60, "$here=='Camera'&&!document.querySelector('.shoot').disabled")
             Thread.sleep(6000)
-            shot("6-enlarger")
-            s.js("document.querySelector('.shutter').click()")
-            s.until("the tray", 90, "['Developing','Result'].includes($here)")
+            shot("6-camera")
+            s.onActivity { a ->
+                val root = a.web.parent as android.view.ViewGroup
+                assertTrue("the camera must lie behind the page", root.childCount > 1 && root.indexOfChild(a.web) == root.childCount - 1)
+            }
+            s.js("document.querySelector('.shoot').click()")
+            s.until("the work", 90, "['Enhancing','Result'].includes($here)")
             s.until("the result", 900, "$here=='Result'")
             Thread.sleep(8000)
             shot("7-camera-result")

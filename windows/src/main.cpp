@@ -184,7 +184,7 @@ int App::run(HINSTANCE instance, int show) {
     const int w = std::min<int>(MulDiv(1280, dpi, 96), desk.right - desk.left), h = std::min<int>(MulDiv(820, dpi, 96), desk.bottom - desk.top);
     window_ = CreateWindowExW(0, kClass, L"Safelight", WS_OVERLAPPEDWINDOW, desk.left + (desk.right - desk.left - w) / 2, desk.top + (desk.bottom - desk.top - h) / 2, w, h, nullptr, nullptr, instance, this);
     const BOOL dark = TRUE;
-    const COLORREF caption = RGB(0x12, 0x0A, 0x08), text = RGB(0xF7, 0xC7, 0x9B);
+    const COLORREF caption = RGB(0x17, 0x18, 0x1A), text = RGB(0xF6, 0xF7, 0xF8);
     DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof dark);
     DwmSetWindowAttribute(window_, DWMWA_CAPTION_COLOR, &caption, sizeof caption);     // Windows 11; ignored before
     DwmSetWindowAttribute(window_, DWMWA_TEXT_COLOR, &text, sizeof text);
@@ -309,7 +309,7 @@ void App::createPage() {
 
 void App::setUpPage() {
     ComPtr<ICoreWebView2Controller2> second;
-    if (SUCCEEDED(controller_.As(&second))) second->put_DefaultBackgroundColor({255, 0x12, 0x0A, 0x08});
+    if (SUCCEEDED(controller_.As(&second))) second->put_DefaultBackgroundColor({255, 0x17, 0x18, 0x1A});
     RECT r;
     GetClientRect(window_, &r);
     controller_->put_Bounds(r);
@@ -545,7 +545,14 @@ void App::handle(const Json& m, std::vector<fs::path> files) {
         } else if (method == "daylight") {
             const bool on = p["on"].boolean();
             const BOOL dark = !on;
-            const COLORREF caption = on ? RGB(0xF3, 0xEE, 0xE3) : RGB(0x12, 0x0A, 0x08), text = on ? RGB(0x1C, 0x19, 0x17) : RGB(0xF7, 0xC7, 0x9B);
+            // The title bar takes the colour of the page. The darkroom sends none and gets its own two.
+            auto colour = [](const std::string& hex, COLORREF other) {
+                if (hex.size() != 7 || hex[0] != '#') return other;
+                const long v = std::strtol(hex.c_str() + 1, nullptr, 16);
+                return RGB((v >> 16) & 255, (v >> 8) & 255, v & 255);
+            };
+            const COLORREF caption = colour(p["caption"].str(), on ? RGB(0xF3, 0xEE, 0xE3) : RGB(0x12, 0x0A, 0x08));
+            const COLORREF text = colour(p["text"].str(), on ? RGB(0x1C, 0x19, 0x17) : RGB(0xF7, 0xC7, 0x9B));
             DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof dark);
             DwmSetWindowAttribute(window_, DWMWA_CAPTION_COLOR, &caption, sizeof caption);
             DwmSetWindowAttribute(window_, DWMWA_TEXT_COLOR, &text, sizeof text);
