@@ -237,6 +237,10 @@ await test("the program is one file, and a damaged engine is repaired", async ()
   if ((await page.evaluate(() => fetch("ui/../engine/realesrgan-ncnn-vulkan.exe").then((r) => r.status))) !== 404) throw new Error("the page can read the engine");
   await stop();
 });
+await test("no folder link stays behind", async () => {
+  const left = readdirSync(process.env.ProgramData).filter((n) => n.startsWith("Safelight-link-"));
+  if (left.length) throw new Error(left.join(", "));
+});
 writeFileSync(path.join(out, "results.json"), JSON.stringify(results, null, 2));
 saveLog();
 process.exit(failed ? 1 : 0);

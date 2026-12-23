@@ -66,6 +66,6 @@ target_compile_options(Safelight PRIVATE /W4 /utf-8 /permissive- /EHsc)
 target_link_libraries(Safelight PRIVATE
     zlib_static webp
     ${THIRD}/webview2/build/native/x64/WebView2LoaderStatic.lib
-    windowscodecs shlwapi shell32 ole32 oleaut32 user32 gdi32 dwmapi dxgi version runtimeobject)
+    advapi32 windowscodecs shlwapi shell32 ole32 oleaut32 user32 gdi32 dwmapi dxgi version runtimeobject)
 # The libraries of Windows are taken from System32 only, never from the folder of the program.
 target_link_options(Safelight PRIVATE /DEPENDENTLOADFLAG:0x800)

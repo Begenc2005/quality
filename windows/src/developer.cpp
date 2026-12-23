@@ -11,6 +11,7 @@
 #include "../../core/png_writer.h"
 #include "bundle.h"
 #include "gpu.h"
+#include "plain_path.h"
 
 using sl::Json;
 using sl::TileRect;
@@ -166,7 +167,7 @@ void Developer::launch(EngineProcess& engine, const fs::path& folder, const std:
         seen.push_back(name);
         onFile(folder / L"out" / name);
     };
-    const DWORD code = engine.run(ai / L"engine" / L"realesrgan-ncnn-vulkan.exe", folder,
+    const DWORD code = engine.run(ai / L"engine" / L"realesrgan-ncnn-vulkan.exe", plainPath(folder),
         {L"-i", L"in", L"-o", L"out", L"-n", modelName(mode), L"-m", (ai / L"models").wstring(), L"-s", L"4",
          L"-t", std::to_wstring(tile), L"-j", L"1:1:1", L"-f", L"png", L"-v"},
         [&](const std::string& text) {
