@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="darkroom">#FF120A08</color>
+    <color name="window">#FF17181A</color>
     <style name="Theme.Safelight" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/darkroom</item>
-        <item name="android:colorBackground">@color/darkroom</item>
+        <item name="android:windowBackground">@color/window</item>
+        <item name="android:colorBackground">@color/window</item>
         <item name="android:colorPrimary">#FFE2371F</item>
         <item name="android:colorAccent">#FFFF9A3C</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

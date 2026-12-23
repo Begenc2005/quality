@@ -46,18 +46,21 @@
     history.unshift(item);
     window.mockEmit("finished", { job: id, item });
   }
+  let kept = {};
+  window.mockKeep = (k) => { kept = k; };
   const answers = {
+    setPreference: ({ key, value }) => { kept[key] = value; return null; },
     deviceInfo: () => ({
       platform: options.platform, version: "1.0.0", gpu: options.platform === "android" ? "Adreno (TM) 740" : "AMD Radeon(TM) Vega 8 Graphics", nativeCamera: options.nativeCamera, hasCamera: true,
       canShare: true, canPaste: options.platform === "windows", safeArea: options.platform === "android" ? { top: 40, right: 0, bottom: 24, left: 0 } : { top: 0, right: 0, bottom: 0, left: 0 },
-      preferences: {}, jobs: [],
+      preferences: { ...options.preferences, ...kept }, jobs: [],
     }),
     pickImage: () => ({ images: options.pick ?? [options.large ? { ...cat, width: 4032, height: 2682 } : cat], problems: options.problems ?? [] }),
     pasteImage: () => ({ images: [cat], problems: [] }),
     estimate: async ({ scale, limit }) => {
       await new Promise((r) => setTimeout(r, options.slowEstimate));
       const w = options.large ? 4032 : 451, h = options.large ? 2682 : 300, less = options.large && limit > 0;
-      return { seconds: less ? 176 : options.large ? 2460 : 42, fullSeconds: options.large ? 2460 : 42, aiWidth: less ? 1250 : w, aiHeight: less ? 831 : h, outWidth: w * scale, outHeight: h * scale, aiReduced: less, outputReduced: false, onProcessor: false };
+      return { seconds: less ? 176 : options.large ? 2460 : 42, fullSeconds: options.large ? 2460 : 42, aiWidth: less ? 1250 : w, aiHeight: less ? 831 : h, outWidth: options.reduced ? Math.min(w * scale, 8021) : w * scale, outHeight: options.reduced ? Math.min(h * scale, 5335) : h * scale, aiReduced: less, outputReduced: !!options.reduced && scale > 1, onProcessor: false };
     },
     enhance: ({ id }) => { const name = "j" + ++job; running.add(name); queue = queue.then(() => work(name, (options.pick ?? [cat]).find((s) => s.id === id) ?? cat)); return { job: name }; },
     cancel: ({ job: id }) => { running.delete(id); return null; },

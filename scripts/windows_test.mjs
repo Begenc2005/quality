@@ -35,7 +35,7 @@ async function start(files = [], env = {}) {
   }
   for (let i = 0; i < 60 && !(page = browser.contexts()[0].pages().find((p) => p.url().startsWith("https://safelight.example"))); i++) await wait(500);
   page.on("pageerror", (e) => { console.log("page error:", e.message); failed++; });
-  await here("Bench");
+  await here("Start");
 }
 async function stop() {
   await browser.close().catch(() => undefined);
@@ -45,9 +45,10 @@ async function stop() {
   if (app.exitCode !== 0) { const code = app.exitCode; spawn("taskkill", ["/F", "/T", "/PID", String(app.pid)]); throw new Error(`the app closed with code ${code}`); }
 }
 const here = (label, seconds = 60) => page.waitForSelector(`section[aria-label="${label}"].here`, { timeout: seconds * 1000 });
-const press = (text) => page.locator(".place.here button:visible, .note.here button:visible").filter({ hasText: text }).or(page.locator(`.place.here button[aria-label*="${text}"]:visible`)).first().click({ timeout: 30000 });
-const estimated = async () => { await page.waitForFunction(() => document.querySelector(".tape.main small")?.innerText.match(/^about|^Not possible/), null, { timeout: 900000, polling: 500 });
-  if (await page.locator(".tape.main:visible").innerText().then((t) => t.includes("Not possible"))) throw new Error("the app says: " + (await page.locator(".advice").innerText())); };
+const press = (text) => page.locator(".place.here button:visible, .tabs:not(.off) button:visible, .menu.here button, .note.here button:visible").filter({ hasText: text }).or(page.locator(`:is(.place.here, .bar) button[aria-label*="${text}"]:visible`)).first().click({ timeout: 30000 });
+const enhance = async () => { await here("Photo"); await page.locator(".place.here .sheet .main").click({ timeout: 30000 }); };
+const estimated = async () => { await page.waitForFunction(() => document.querySelector(".sheet .main small")?.innerText.match(/^about|^not possible/), null, { timeout: 900000, polling: 500 });
+  if (await page.locator(".sheet .main:visible").innerText().then((t) => t.includes("not possible"))) throw new Error("the app says: " + (await page.locator(".remarks").innerText())); };
 const note = (text) => page.waitForSelector(`.note.here:has-text("${text}")`, { timeout: 60000 });
 const shot = (name) => page.screenshot({ path: path.join(out, name + ".png") });
 /** Drops real files on the page, the way Explorer does. */
@@ -68,16 +69,16 @@ const newest = () => readdirSync(path.join(data, "prints")).map((d) => { const f
 const results = {};
 async function develop(file, mode, key, seconds = 1500) {
   await drop(file);
-  await page.waitForFunction((n) => document.querySelector(".head:not(.gone) b")?.innerText === n, file, { timeout: 120000 });
+  await page.waitForFunction((n) => document.querySelector(".place.here .sheet .head b")?.innerText === n, file, { timeout: 120000 });
   await press(mode);
   await estimated();
-  await press("Develop");
+  await enhance();
   await here("Result", seconds);
   const p = newest();
   if (p.name !== file) throw new Error(`expected a print of ${file}, found ${p.name}`);
   results[key] = p;
 }
-async function bench() { await press("New photo"); await here("Bench"); }
+async function bench() { await press("New photo"); await here("Start"); }
 async function test(name, steps, minutes = 12) {
   const begin = Date.now();
   try {
@@ -94,7 +95,7 @@ rmSync(data, { recursive: true, force: true });
 if (process.env.WITHOUT_VULKAN) {
   await test("a PC without Vulkan gets a clear explanation", async () => {
     await start([path.join(pictures, "disc.png")]);
-    await page.waitForSelector(".advice:has-text('Vulkan')", { timeout: 60000 });
+    await page.waitForSelector(".remarks:has-text('Vulkan')", { timeout: 60000 });
     await shot("no-vulkan");
     await stop();
   });
@@ -109,22 +110,22 @@ await must("the app starts with a photo from the command line", async () => {
   await page.waitForSelector("text=Çiçekli kedi фото №1.png", { timeout: 60000 });
   await estimated();
   await wait(3000);
-  await shot("1-bench");
+  await shot("1-photo");
   screenOf("0-whole-screen");
 });
 await must("Fast: the photo develops tile by tile with the real engine", async () => {
   await press("Fast");
   await estimated();
-  await press("Develop");
-  await here("Developing");
+  await enhance();
+  await here("Enhancing");
   await wait(2500);
-  await shot("2-tray");
+  await shot("2-enhancing");
   const busy = () => powershell("Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 Name,PriorityClass,CPU | Format-Table -HideTableHeaders | Out-String").trim().split(/\r?\n/).join(" | ");
   const watch = setInterval(() => { try { console.log("        still working:", busy()); } catch { /* only information */ } }, 90000);
   watch.unref();
   try { await here("Result", 900); } finally { clearInterval(watch); }
   await wait(7000);
-  await shot("3-daylight");
+  await shot("3-result");
   results.fast = newest();
 });
 await test("Photo: the large model gives a result", async () => { await bench(); await develop("Göl kenarı.bmp", "Photo", "photo"); });
@@ -137,14 +138,14 @@ await test("cancel ends the engine at once", async () => {
   await bench();
   await drop("Göl kenarı.bmp");
   await press("Photo");
-  await press("Develop");
+  await enhance();
   for (let i = 0; i < 200 && !engines(); i++) await wait(100);
   if (!engines()) throw new Error("the engine never ran");
   await press("Cancel");
-  await here("Bench", 5);
+  await here("Photo", 5);
   await wait(700);
   if (engines()) throw new Error("the engine is still running");
-  await page.waitForSelector(".tape.main:visible");
+  await page.waitForSelector(".sheet .main:visible");
 });
 await test("a sideways phone photo comes out upright", async () => { await develop("sideways.jpg", "Fast", "sideways"); await bench(); });
 await test("transparency is kept", async () => { await develop("disc.png", "Fast", "disc"); });
@@ -175,7 +176,8 @@ await test("a photo copied in Explorer can be pasted", async () => {
   powershell(`Set-Clipboard -Path '${path.join(pictures, "sideways.jpg")}'`);
   await page.keyboard.press("Control+v");
   await page.waitForSelector("text=sideways.jpg", { timeout: 30000 });
-  await press("Put away");
+  await press("Back");
+  await here("Start");
 });
 await test("damaged and foreign files are explained", async () => {
   await drop("cut off.jpg");
@@ -193,7 +195,7 @@ await test("a 50 megapixel photo stays quick and never shrinks", async () => {
 
   await page.waitForSelector("text=Large photo", { timeout: 60000 });
   await shot("4-large-photo");
-  await press("Develop");
+  await enhance();
   await here("Result", 1500);
   results.large = newest();
   const memory = powershell(`(Get-Process -Id ${app.pid}).PeakWorkingSet64/1MB`).trim();
@@ -201,23 +203,22 @@ await test("a 50 megapixel photo stays quick and never shrinks", async () => {
 });
 await test("the webcam photo develops without more clicks", async () => {
   await bench();
-  await press("Fast").catch(() => undefined);
   await press("Camera");
   await here("Camera");
-  await page.waitForSelector(".shutter:not([disabled])", { timeout: 30000 });
+  await page.waitForSelector(".shoot:not([disabled])", { timeout: 30000 });
   await wait(2500);
-  await shot("5-enlarger");
+  await shot("5-camera");
   await press("Take the photo");
   await here("Result", 1500);
   results.webcam = newest();
   await wait(4000);
 });
-await test("the drying line shows the finished prints", async () => { await press("Drying line"); await here("Drying line"); await wait(6000); await shot("6-line"); });
+await test("the library shows the finished photos", async () => { await bench(); await press("Library"); await here("Library"); await wait(6000); await shot("6-library"); });
 await test("the app closes cleanly", stop);
 await test("history survives a restart", async () => {
   await start();
-  await press("Drying line");
-  await page.waitForSelector("text=Print 1 of", { timeout: 30000 });
+  await press("Library");
+  await page.waitForSelector(".print img:not(.soft)", { timeout: 30000 });
   await stop();
 });
 await test("the program is one file, and a damaged engine is repaired", async () => {
@@ -235,6 +236,25 @@ await test("the program is one file, and a damaged engine is repaired", async ()
   if (statSync(model).size !== size || !readFileSync(engine).equals(bytes)) throw new Error("the files were not repaired");
   if (!(await page.evaluate(() => fetch("THIRD_PARTY_LICENSES.md").then((r) => r.text()))).includes("ncnn")) throw new Error("no licences inside");
   if ((await page.evaluate(() => fetch("ui/../engine/realesrgan-ncnn-vulkan.exe").then((r) => r.status))) !== 404) throw new Error("the page can read the engine");
+  await stop();
+});
+await test("the darkroom look develops a photo too, and leads back", async () => {
+  await start();
+  await press("Appearance");
+  await press("Darkroom");
+  await here("Bench", 90);
+  await drop("disc.png");
+  await page.waitForSelector(".place.here .head b:has-text('disc.png')", { timeout: 60000 });
+  await page.locator(".place.here .tape.main:has-text('about')").click({ timeout: 300000 });
+  await here("Result", 900);
+  await wait(6000);
+  await shot("7-darkroom");
+  await press("New photo");
+  await here("Bench");
+  await press("Modern look");
+  await here("Start", 90);
+  await wait(3000);
+  await shot("8-start");
   await stop();
 });
 await test("no folder link stays behind", async () => {

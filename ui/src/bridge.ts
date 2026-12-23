@@ -73,11 +73,11 @@ interface Methods {
   deleteHistory: { params: { id: string }; result: null };
   restoreHistory: { params: { id: string }; result: HistoryItem };
   openCamera: { params: { front: boolean }; result: CameraState };
-  cameraFrame: { params: { x: number; y: number; w: number; h: number }; result: null };
+  cameraFrame: { params: { x: number; y: number; w: number; h: number; view?: number }; result: null };
   capture: { params: { flash: boolean }; result: SourceImage };
   closeCamera: { params: Record<string, never>; result: null };
   /** The room is bright or dark now: the system's own bars follow. */
-  daylight: { params: { on: boolean }; result: null };
+  daylight: { params: { on: boolean; caption?: string; text?: string }; result: null };
   haptic: { params: { kind: "tick" | "land" | "shutter" }; result: null };
   leave: { params: Record<string, never>; result: null };
   setPreference: { params: { key: string; value: string }; result: null };
@@ -117,6 +117,7 @@ export class Bridge {
   private waiting = new Map<number, { resolve: (v: never) => void; reject: (e: Error) => void }>();
   private listeners: { [K in keyof Events]?: Array<(data: Events[K]) => void> } = {};
   private windows = window.chrome?.webview;
+  private early: { event: keyof Events; data: unknown }[] = [];
 
   constructor() {
     if (this.windows) this.windows.addEventListener("message", (e) => this.receive(e.data));
@@ -152,6 +153,10 @@ export class Bridge {
 
   on<K extends keyof Events>(event: K, listener: (data: Events[K]) => void) {
     (this.listeners[event] ??= [] as never).push(listener as never);
+    // What arrived before anybody listened, for example a photo that was opened with the app.
+    const early = this.early.filter((m) => m.event === event);
+    this.early = this.early.filter((m) => m.event !== event);
+    for (const m of early) listener(m.data as Events[K]);
   }
 
   private request<T>(send: (message: string) => void, method: string, params: unknown): Promise<T> {
@@ -164,6 +169,7 @@ export class Bridge {
   private receive(raw: unknown) {
     const message = (typeof raw === "string" ? JSON.parse(raw) : raw) as { id?: number; result?: never; error?: string; event?: keyof Events; data?: never };
     if (message.event) {
+      if (!this.listeners[message.event]) { this.early.push({ event: message.event, data: message.data }); return; }
       for (const listener of this.listeners[message.event] ?? []) (listener as (d: never) => void)(message.data as never);
       return;
     }

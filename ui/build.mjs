@@ -8,7 +8,7 @@ await rm(here + "dist", { recursive: true, force: true });
 await mkdir(here + "dist", { recursive: true });
 await build({
   absWorkingDir: here,
-  entryPoints: ["src/main.ts", "src/style.css"],
+  entryPoints: [{ in: "src/main.ts", out: "main" }, { in: "src/darkroom.css", out: "darkroom" }, { in: "src/modern/modern.css", out: "modern" }],
   outdir: "dist",
   bundle: true,
   minify: true,

@@ -29,7 +29,7 @@ async function open(size, options = {}) {
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.addInitScript({ content: `/* Without a graphics processor the app draws at half resolution. This makes the pictures sharp again. */
 Object.defineProperty(window, "devicePixelRatio", { get: () => 2 });
-window.mockOptions = ${JSON.stringify({ ...base, ...options })};\n${mock}` });
+window.mockOptions = ${JSON.stringify({ preferences: { look: "darkroom" }, ...base, ...options })};\n${mock}` });
   await page.goto(site.url);
   await page.waitForSelector(".place.here");
   await page.waitForTimeout(1200);
@@ -53,6 +53,14 @@ for (const size of ["desktop", "phone"]) {
     await shot("1-bench-falling");
     await page.waitForTimeout(4000);
     await shot();
+  });
+  // As on the phone that showed text under the button: several remarks at once.
+  if (size === "phone") await scene(size, "1-bench-remarks", { large: true, reduced: true }, async (page, shot) => {
+    await press(page, "Choose a photo");
+    await page.waitForTimeout(5000);
+    await shot();
+    const at = await page.evaluate(() => [".advice", ".tape.main", ".round"].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }));
+    if (at[0][0] < at[1][1] || at[0][0] < at[2][1] - 14 || at[0][1] > 844) throw new Error("the remarks lie on something else: " + JSON.stringify(at));
   });
   await scene(size, "2-enlarger", {}, async (page, shot) => {
     await press(page, "Camera");

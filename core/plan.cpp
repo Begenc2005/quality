@@ -46,27 +46,32 @@ Plan makePlan(const PlanRequest& r) {
     p.outWidth = std::max(r.width, static_cast<int>(std::lround(r.width * grow)));
     p.outHeight = std::max(r.height, static_cast<int>(std::lround(r.height * grow)));
 
-    p.fullSeconds = estimate(r, r.width, r.height);
-    auto fits = [&](double f) {
-        int w = std::max(1, static_cast<int>(std::lround(r.width * f)));
-        int h = std::max(1, static_cast<int>(std::lround(r.height * f)));
-        if (r.maxAiOutputPixels > 0 && static_cast<int64_t>(w) * h * kModelScale * kModelScale > r.maxAiOutputPixels) return false;
-        return r.timeLimitSeconds <= 0 || estimate(r, w, h) <= r.timeLimitSeconds;
-    };
-    double factor = 1;
-    if (!fits(1)) {
+    auto side = [](int length, double f) { return std::clamp(static_cast<int>(std::lround(length * f)), 1, length); };
+    auto largest = [&](double limit) {
+        auto fits = [&](double f) {
+            const int w = side(r.width, f), h = side(r.height, f);
+            if (r.maxAiOutputPixels > 0 && static_cast<int64_t>(w) * h * kModelScale * kModelScale > r.maxAiOutputPixels) return false;
+            return limit <= 0 || estimate(r, w, h) <= limit;
+        };
+        if (fits(1)) return 1.0;
         double low = 0, high = 1;
         for (int i = 0; i < 40; ++i) {
-            double middle = (low + high) / 2;
+            const double middle = (low + high) / 2;
             (fits(middle) ? low : high) = middle;
         }
+        return low;
+    };
+    const double most = largest(0);
+    p.fullSeconds = estimate(r, side(r.width, most), side(r.height, most));
+    double factor = largest(r.timeLimitSeconds);
+    if (factor < 1) {
         // Below about 400 x 400 pixels the AI has too little to work with, so a
         // slow device takes longer than the limit instead of returning mush.
         const double smallest = std::min(1.0, std::sqrt(160000.0 / pixels));
-        factor = std::max(low, smallest);
+        factor = std::max(factor, smallest);
     }
-    p.aiWidth = std::clamp(static_cast<int>(std::lround(r.width * factor)), 1, r.width);
-    p.aiHeight = std::clamp(static_cast<int>(std::lround(r.height * factor)), 1, r.height);
+    p.aiWidth = side(r.width, factor);
+    p.aiHeight = side(r.height, factor);
     p.aiReduced = p.aiWidth < r.width || p.aiHeight < r.height;
     p.seconds = estimate(r, p.aiWidth, p.aiHeight);
     return p;

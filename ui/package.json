@@ -1,16 +1,17 @@
 {
   "name": "safelight-ui",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc --noEmit",
-    "test": "node --test tests/unit/",
-    "screens": "node tests/screens.mjs"
+    "test": "node tests/behaviour-modern.mjs && node tests/behaviour.mjs",
+    "screens": "node tests/screens-modern.mjs && node tests/screens.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/martian-mono": "5.3.1",
+    "@fontsource-variable/wix-madefor-display": "5.3.1",
     "@fontsource/gloock": "5.3.1",
     "esbuild": "0.28.2",
     "playwright-core": "1.66.1",
